@@ -259,6 +259,64 @@ CREATE TABLE IF NOT EXISTS "MediaUpload" (
 );
 `
 
+// v9 — ALQEMIA PARTNERS: catálogo de servicios gestionado desde el
+// panel admin (categorías, ficha comercial, recursos por servicio).
+// Idempotente: CREATE TABLE IF NOT EXISTS, seguro con datos existentes.
+const MIGRATION_V9_PARTNERS_SQL = `
+CREATE TABLE IF NOT EXISTS "PartnerCategory" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "PartnerCategory_name_key" ON "PartnerCategory"("name");
+CREATE UNIQUE INDEX IF NOT EXISTS "PartnerCategory_slug_key" ON "PartnerCategory"("slug");
+
+CREATE TABLE IF NOT EXISTS "PartnerService" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "categoryId" TEXT,
+    "title" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
+    "tagline" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "image" TEXT,
+    "priceFrom" REAL NOT NULL DEFAULT 0,
+    "currency" TEXT NOT NULL DEFAULT 'USD',
+    "commissionPct" INTEGER NOT NULL DEFAULT 0,
+    "idealClient" TEXT NOT NULL DEFAULT '',
+    "benefits" TEXT NOT NULL DEFAULT '[]',
+    "features" TEXT NOT NULL DEFAULT '[]',
+    "salesArguments" TEXT NOT NULL DEFAULT '[]',
+    "salesMessages" TEXT NOT NULL DEFAULT '[]',
+    "faqs" TEXT NOT NULL DEFAULT '[]',
+    "objections" TEXT NOT NULL DEFAULT '[]',
+    "status" TEXT NOT NULL DEFAULT 'DRAFT',
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "views" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "PartnerService_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "PartnerCategory" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "PartnerService_slug_key" ON "PartnerService"("slug");
+CREATE INDEX IF NOT EXISTS "PartnerService_status_idx" ON "PartnerService"("status");
+CREATE INDEX IF NOT EXISTS "PartnerService_categoryId_idx" ON "PartnerService"("categoryId");
+
+CREATE TABLE IF NOT EXISTS "PartnerResource" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "serviceId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL DEFAULT '',
+    "type" TEXT NOT NULL DEFAULT 'DOCUMENT',
+    "url" TEXT NOT NULL DEFAULT '',
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PartnerResource_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "PartnerService" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "PartnerResource_serviceId_idx" ON "PartnerResource"("serviceId");
+`
+
 // ============================================================
 // Medios — constantes y helpers
 // ============================================================
@@ -439,6 +497,8 @@ export class HubDB extends DurableObject {
     } catch {
       // la columna ya existe
     }
+    // v9: ALQEMIA PARTNERS (catálogo de servicios + recursos). Idempotente.
+    execScript(this.sql, MIGRATION_V9_PARTNERS_SQL)
   }
 
   // ============================================================

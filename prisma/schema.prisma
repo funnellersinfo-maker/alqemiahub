@@ -315,3 +315,67 @@ model Achievement {
 
   @@unique([userId, code])
 }
+
+// ============================================================
+// PARTNERS — Catálogo de servicios de ALQEMIA PARTNERS.
+// El titular crea y publica servicios desde el Panel Admin
+// (Gestión de Partners); los aliados los consultan en el portal
+// Partners (solo lectura). Las listas (beneficios, FAQs…) se
+// guardan como JSON en texto (SQLite no soporta listas).
+// ============================================================
+
+model PartnerCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  services PartnerService[]
+}
+
+model PartnerService {
+  id             String   @id @default(cuid())
+  categoryId     String?
+  category       PartnerCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title          String
+  slug           String   @unique
+  tagline        String   @default("") // frase corta para la tarjeta
+  description    String   @default("") // descripción completa
+  image          String? // /api/media/posters/… — almacén de medios existente
+  priceFrom      Float    @default(0) // precio inicial (desde)
+  currency       String   @default("USD")
+  commissionPct  Int      @default(0) // % de comisión para el aliado
+  idealClient    String   @default("") // perfil de cliente ideal
+  benefits       String   @default("[]") // JSON: string[] beneficios
+  features       String   @default("[]") // JSON: string[] características
+  salesArguments String   @default("[]") // JSON: string[] argumentos comerciales
+  salesMessages  String   @default("[]") // JSON: string[] ejemplos de mensajes de venta
+  faqs           String   @default("[]") // JSON: {q,a}[] preguntas frecuentes
+  objections     String   @default("[]") // JSON: {objection,response}[] objeciones
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED | DISABLED
+  order          Int      @default(0)
+  views          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  resources PartnerResource[]
+
+  @@index([status])
+  @@index([categoryId])
+}
+
+model PartnerResource {
+  id          String   @id @default(cuid())
+  serviceId   String
+  service     PartnerService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  name        String
+  description String   @default("")
+  type        String   @default("DOCUMENT") // DRIVE_FOLDER | LINK | PRESENTATION | PDF | VIDEO | DOCUMENT | SCRIPT | IMAGE | TRAINING
+  url         String   @default("") // enlace (Drive, videos, etc.)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([serviceId])
+}

@@ -12,6 +12,7 @@ export type AppView =
   | "classroom"
   | "codes"
   | "market"
+  | "partners"
   | "tools"
   | "ai"
   | "profile"

@@ -65,6 +65,7 @@ import { UserAvatar } from "@/components/alqemia/avatar"
 import { InvitesManager } from "@/components/alqemia/admin/invites-manager"
 import { LiveManager } from "@/components/alqemia/admin/live-manager"
 import { StudioManager } from "@/components/alqemia/admin/studio-manager"
+import { PartnersManager } from "@/components/alqemia/admin/partners-manager"
 import { AdminSettings } from "@/components/alqemia/admin/admin-settings"
 import { adminFetch, isLockedError } from "@/components/alqemia/admin/admin-fetch"
 import { AlqemiaLetters } from "@/components/alqemia/fx/alqemia-lettering"
@@ -731,6 +732,7 @@ export function AdminView() {
           <TabsTrigger value="contenido">Contenido</TabsTrigger>
           <TabsTrigger value="envivo">En Vivo</TabsTrigger>
           <TabsTrigger value="estudio">Estudio</TabsTrigger>
+          <TabsTrigger value="partners">Partners</TabsTrigger>
           <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
         </TabsList>
         <TabsContent value="resumen" className="mt-4">
@@ -750,6 +752,9 @@ export function AdminView() {
         </TabsContent>
         <TabsContent value="estudio" className="mt-4">
           <StudioManager />
+        </TabsContent>
+        <TabsContent value="partners" className="mt-4">
+          <PartnersManager />
         </TabsContent>
         <TabsContent value="ajustes" className="mt-4">
           <AdminSettings />

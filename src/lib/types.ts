@@ -353,6 +353,91 @@ export type AllyMetrics = {
 }
 
 // ============================================================
+// ALQEMIA PARTNERS — catálogo de servicios gestionado desde el
+// panel admin y publicado para los aliados (solo lectura).
+// ============================================================
+
+export type PartnerServiceStatus = "DRAFT" | "PUBLISHED" | "DISABLED"
+
+export const PARTNER_STATUS_LABEL: Record<PartnerServiceStatus, string> = {
+  DRAFT: "Borrador",
+  PUBLISHED: "Publicado",
+  DISABLED: "Desactivado",
+}
+
+export const PARTNER_RESOURCE_TYPES = [
+  "DRIVE_FOLDER",
+  "LINK",
+  "PRESENTATION",
+  "PDF",
+  "VIDEO",
+  "DOCUMENT",
+  "SCRIPT",
+  "IMAGE",
+  "TRAINING",
+] as const
+
+export type PartnerResourceType = (typeof PARTNER_RESOURCE_TYPES)[number]
+
+export const PARTNER_RESOURCE_LABEL: Record<PartnerResourceType, string> = {
+  DRIVE_FOLDER: "Carpeta Drive",
+  LINK: "Enlace",
+  PRESENTATION: "Presentación",
+  PDF: "Catálogo PDF",
+  VIDEO: "Vídeo",
+  DOCUMENT: "Documento",
+  SCRIPT: "Guion de venta",
+  IMAGE: "Imagen publicitaria",
+  TRAINING: "Capacitación",
+}
+
+export type PartnerFaq = { q: string; a: string }
+export type PartnerObjection = { objection: string; response: string }
+
+export type PartnerResourceDTO = {
+  id: string
+  name: string
+  description: string
+  type: PartnerResourceType | string
+  url: string
+  order: number
+}
+
+export type PartnerCategoryDTO = {
+  id: string
+  name: string
+  slug: string
+  order: number
+}
+
+export type PartnerServiceDTO = {
+  id: string
+  title: string
+  slug: string
+  tagline: string
+  description: string
+  image: string | null // URL firmada del almacén de medios
+  priceFrom: number
+  currency: string
+  commissionPct: number
+  idealClient: string
+  benefits: string[]
+  features: string[]
+  salesArguments: string[]
+  salesMessages: string[]
+  faqs: PartnerFaq[]
+  objections: PartnerObjection[]
+  status: PartnerServiceStatus | string
+  order: number
+  views: number
+  createdAt: string
+  updatedAt: string
+  categoryId: string | null
+  category: PartnerCategoryDTO | null
+  resources: PartnerResourceDTO[]
+}
+
+// ============================================================
 // ASISTENTE IA
 // ============================================================
 
