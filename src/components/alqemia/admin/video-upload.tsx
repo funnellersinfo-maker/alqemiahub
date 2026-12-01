@@ -15,7 +15,7 @@
 //     el hub carga mucho más rápido).
 // ============================================================
 
-import { useRef, useState, type ChangeEvent } from "react"
+import { useRef, useState, type ChangeEvent, type DragEvent } from "react"
 import { toast } from "sonner"
 import { FileVideo, ImagePlus, Loader2, Trash2, UploadCloud } from "lucide-react"
 
@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { SmartVideo } from "@/components/alqemia/smart-video"
 import { compressImageToBlob, MAX_UPLOAD_BYTES } from "@/lib/image-utils"
 import { uploadVideoChunked, uploadImageAsAdmin } from "@/lib/media-client"
+import { cn } from "@/lib/utils"
 
 /** Tope por vídeo: 1,5 GB (subida por trozos, sin límite de petición). */
 const MAX_MB = 1500
@@ -283,11 +284,10 @@ export function PosterUploadField({
   const inputRef = useRef<HTMLInputElement>(null)
   const [processing, setProcessing] = useState(false)
   const [previewSrc, setPreviewSrc] = useState<string | null>(null)
+  const [dragOver, setDragOver] = useState(false)
 
-  async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
+  /** Pipeline único: lo usan el selector de archivos y el drag & drop. */
+  async function processImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
       toast.error("Sube una imagen (JPG o PNG)")
       return
@@ -312,11 +312,37 @@ export function PosterUploadField({
       setPreviewSrc(res.signed ?? res.url)
       onUploaded(res.url)
       toast.success("Portada lista")
-    } catch {
-      toast.error("No se pudo procesar la imagen")
+    } catch (err) {
+      // Mostrar el motivo real del servidor cuando exista (401, tamaño, red…)
+      toast.error(err instanceof Error && err.message ? err.message : "No se pudo procesar la imagen")
     } finally {
       setProcessing(false)
     }
+  }
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (file) await processImageFile(file)
+  }
+
+  function onDragOverPoster(e: DragEvent) {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "copy"
+    if (!dragOver) setDragOver(true)
+  }
+
+  function onDragLeavePoster(e: DragEvent) {
+    e.preventDefault()
+    setDragOver(false)
+  }
+
+  function onDropPoster(e: DragEvent) {
+    e.preventDefault()
+    setDragOver(false)
+    if (processing || disabled) return
+    const file = e.dataTransfer?.files?.[0]
+    if (file) void processImageFile(file)
   }
 
   const displayValue = previewSrc ?? value
@@ -352,8 +378,17 @@ export function PosterUploadField({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled || processing}
-        className="mt-2 block w-full overflow-hidden rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 transition-all hover:border-gold/50 hover:bg-gold/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:opacity-60"
-        aria-label={label}
+        onDragOver={onDragOverPoster}
+        onDragLeave={onDragLeavePoster}
+        onDrop={onDropPoster}
+        className={cn(
+          "mt-2 block w-full overflow-hidden rounded-xl border border-dashed transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:opacity-60",
+          dragOver
+            ? "border-gold bg-gold/15 shadow-[0_0_30px_-8px_rgba(212,175,55,0.6)]"
+            : "border-zinc-700 bg-zinc-950/40 hover:border-gold/50 hover:bg-gold/5"
+        )}
+        aria-label={`${label}: haz clic o arrastra una imagen aquí`}
+        data-drop-zone="poster"
       >
         {displayValue ? (
           <span className="relative block aspect-video w-full">
@@ -362,9 +397,16 @@ export function PosterUploadField({
               alt="Vista previa de la portada del vídeo"
               className="absolute inset-0 h-full w-full object-cover"
             />
-            {processing ? (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/60">
-                <Loader2 className="h-5 w-5 animate-spin text-gold" aria-hidden />
+            {processing || dragOver ? (
+              <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60">
+                {dragOver ? (
+                  <>
+                    <UploadCloud className="h-6 w-6 text-gold" aria-hidden />
+                    <span className="text-xs font-semibold text-gold-bright">Suelta la imagen aquí</span>
+                  </>
+                ) : (
+                  <Loader2 className="h-5 w-5 animate-spin text-gold" aria-hidden />
+                )}
               </span>
             ) : null}
           </span>
@@ -372,11 +414,22 @@ export function PosterUploadField({
           <span className="flex aspect-video w-full flex-col items-center justify-center gap-1.5 text-zinc-600">
             {processing ? (
               <Loader2 className="h-6 w-6 animate-spin text-gold" aria-hidden />
+            ) : dragOver ? (
+              <UploadCloud className="h-6 w-6 text-gold" aria-hidden />
             ) : (
               <ImagePlus className="h-6 w-6" aria-hidden />
             )}
-            <span className="text-xs font-medium text-zinc-400">
-              {processing ? "Procesando imagen…" : "Subir portada"}
+            <span
+              className={cn(
+                "text-xs font-medium",
+                dragOver ? "font-semibold text-gold-bright" : "text-zinc-400"
+              )}
+            >
+              {processing
+                ? "Procesando imagen…"
+                : dragOver
+                  ? "Suelta la imagen aquí"
+                  : "Haz clic o arrastra la portada aquí"}
             </span>
           </span>
         )}

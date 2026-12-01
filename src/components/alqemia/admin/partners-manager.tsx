@@ -8,7 +8,7 @@
 // Desactivado) y previsualización en vivo de la ficha pública.
 // ============================================================
 
-import { useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Ban,
@@ -36,6 +36,7 @@ import {
   Tags,
   Trash2,
   TriangleAlert,
+  Upload,
   Users,
   X,
 } from "lucide-react"
@@ -1100,6 +1101,7 @@ function ServiceEditorDialog({
   const [imagePreview, setImagePreview] = useState<string | null>(null) // URL firmada para ver
   const [imageTouched, setImageTouched] = useState(false)
   const [processingImage, setProcessingImage] = useState(false)
+  const [dragOverImage, setDragOverImage] = useState(false)
 
   const [priceFrom, setPriceFrom] = useState(String(service?.priceFrom ?? 0))
   const [currency, setCurrency] = useState(
@@ -1128,12 +1130,10 @@ function ServiceEditorDialog({
 
   // ---------- Imagen ----------
 
-  async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
+  /** Pipeline único de imagen: lo usan el selector de archivos y el drag & drop. */
+  async function processImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
-      toast.error("Sube una imagen (JPG o PNG)")
+      toast.error("Sube una imagen (JPG, PNG o WebP)")
       return
     }
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -1154,11 +1154,39 @@ function ServiceEditorDialog({
       setImagePreview(res.signed ?? res.url)
       setImageTouched(true)
       toast.success("Imagen lista: guarda los cambios para publicarla")
-    } catch {
-      toast.error("No se pudo procesar la imagen")
+    } catch (err) {
+      // Mostrar el motivo real del servidor cuando exista (401, tamaño, red…)
+      toast.error(err instanceof Error && err.message ? err.message : "No se pudo procesar la imagen")
     } finally {
       setProcessingImage(false)
     }
+  }
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (file) await processImageFile(file)
+  }
+
+  // ---------- Drag & drop (arrastrar y soltar desde la carpeta) ----------
+
+  function onDragOverImage(e: DragEvent) {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "copy"
+    if (!dragOverImage) setDragOverImage(true)
+  }
+
+  function onDragLeaveImage(e: DragEvent) {
+    e.preventDefault()
+    setDragOverImage(false)
+  }
+
+  function onDropImage(e: DragEvent) {
+    e.preventDefault()
+    setDragOverImage(false)
+    if (processingImage || saving) return
+    const file = e.dataTransfer?.files?.[0]
+    if (file) void processImageFile(file)
   }
 
   function removeImage() {
@@ -1493,8 +1521,17 @@ function ServiceEditorDialog({
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={processingImage || saving}
-                  className="mt-2 block w-full max-w-xl cursor-pointer overflow-hidden rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 transition-all hover:border-gold/50 hover:bg-gold/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
-                  aria-label="Subir imagen del servicio"
+                  onDragOver={onDragOverImage}
+                  onDragLeave={onDragLeaveImage}
+                  onDrop={onDropImage}
+                  className={cn(
+                    "mt-2 block w-full max-w-xl cursor-pointer overflow-hidden rounded-xl border border-dashed transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:cursor-not-allowed disabled:opacity-60",
+                    dragOverImage
+                      ? "border-gold bg-gold/15 shadow-[0_0_30px_-8px_rgba(212,175,55,0.6)]"
+                      : "border-zinc-700 bg-zinc-950/40 hover:border-gold/50 hover:bg-gold/5"
+                  )}
+                  aria-label="Subir imagen del servicio: haz clic o arrastra una imagen aquí"
+                  data-drop-zone="servicio"
                 >
                   {imageDisplay ? (
                     <span className="relative block aspect-video w-full">
@@ -1503,9 +1540,18 @@ function ServiceEditorDialog({
                         alt="Vista previa de la imagen del servicio"
                         className="absolute inset-0 h-full w-full object-cover"
                       />
-                      {processingImage && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/60">
-                          <Loader2 className="h-5 w-5 animate-spin text-gold" aria-hidden />
+                      {(processingImage || dragOverImage) && (
+                        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/60">
+                          {dragOverImage ? (
+                            <>
+                              <Upload className="h-6 w-6 text-gold" aria-hidden />
+                              <span className="text-xs font-semibold text-gold-bright">
+                                Suelta la imagen aquí
+                              </span>
+                            </>
+                          ) : (
+                            <Loader2 className="h-5 w-5 animate-spin text-gold" aria-hidden />
+                          )}
                         </span>
                       )}
                     </span>
@@ -1513,11 +1559,22 @@ function ServiceEditorDialog({
                     <span className="flex aspect-video w-full flex-col items-center justify-center gap-1.5 text-zinc-600">
                       {processingImage ? (
                         <Loader2 className="h-6 w-6 animate-spin text-gold" aria-hidden />
+                      ) : dragOverImage ? (
+                        <Upload className="h-6 w-6 text-gold" aria-hidden />
                       ) : (
                         <ImagePlus className="h-6 w-6" aria-hidden />
                       )}
-                      <span className="text-xs font-medium text-zinc-400">
-                        {processingImage ? "Procesando imagen…" : "Haz clic para subir una imagen"}
+                      <span
+                        className={cn(
+                          "text-xs font-medium",
+                          dragOverImage ? "font-semibold text-gold-bright" : "text-zinc-400"
+                        )}
+                      >
+                        {processingImage
+                          ? "Procesando imagen…"
+                          : dragOverImage
+                            ? "Suelta la imagen aquí"
+                            : "Haz clic o arrastra una imagen aquí"}
                       </span>
                     </span>
                   )}
