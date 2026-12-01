@@ -317,6 +317,85 @@ CREATE TABLE IF NOT EXISTS "PartnerResource" (
 CREATE INDEX IF NOT EXISTS "PartnerResource_serviceId_idx" ON "PartnerResource"("serviceId");
 `
 
+// v10 — PORTAL DE ALIADOS: sub-acceso externo (registro por número
+// de celular + código de activación), suscripciones a servicios con
+// términos aceptados, banners del portal y contratos digitales con
+// firma de ambas partes. Idempotente (CREATE IF NOT EXISTS).
+const MIGRATION_V10_ALIADOS_SQL = `
+CREATE TABLE IF NOT EXISTS "Aliado" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "phone" TEXT NOT NULL,
+    "email" TEXT,
+    "passwordHash" TEXT NOT NULL,
+    "accessCode" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "note" TEXT,
+    "activatedAt" DATETIME,
+    "blockedAt" DATETIME,
+    "lastActiveAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "Aliado_phone_key" ON "Aliado"("phone");
+CREATE UNIQUE INDEX IF NOT EXISTS "Aliado_accessCode_key" ON "Aliado"("accessCode");
+CREATE INDEX IF NOT EXISTS "Aliado_status_idx" ON "Aliado"("status");
+
+CREATE TABLE IF NOT EXISTS "AliadoSubscription" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "aliadoId" TEXT NOT NULL,
+    "serviceId" TEXT NOT NULL,
+    "termsAcceptedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "termsVersion" TEXT NOT NULL DEFAULT 'v1',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "AliadoSubscription_aliadoId_fkey" FOREIGN KEY ("aliadoId") REFERENCES "Aliado" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "AliadoSubscription_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "PartnerService" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "AliadoSubscription_aliadoId_serviceId_key" ON "AliadoSubscription"("aliadoId", "serviceId");
+CREATE INDEX IF NOT EXISTS "AliadoSubscription_serviceId_idx" ON "AliadoSubscription"("serviceId");
+
+CREATE TABLE IF NOT EXISTS "PartnerBanner" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "title" TEXT NOT NULL,
+    "subtitle" TEXT NOT NULL DEFAULT '',
+    "imageUrl" TEXT,
+    "videoUrl" TEXT,
+    "ctaLabel" TEXT,
+    "ctaUrl" TEXT,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "PartnerBanner_active_order_idx" ON "PartnerBanner"("active", "order");
+
+CREATE TABLE IF NOT EXISTS "Contract" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "aliadoId" TEXT NOT NULL,
+    "serviceId" TEXT,
+    "title" TEXT NOT NULL,
+    "amount" REAL NOT NULL DEFAULT 0,
+    "currency" TEXT NOT NULL DEFAULT 'USD',
+    "commissionPct" INTEGER NOT NULL DEFAULT 30,
+    "scope" TEXT NOT NULL DEFAULT '',
+    "paymentTerms" TEXT NOT NULL DEFAULT '',
+    "startDate" DATETIME,
+    "duration" TEXT NOT NULL DEFAULT '',
+    "extras" TEXT NOT NULL DEFAULT '',
+    "status" TEXT NOT NULL DEFAULT 'DRAFT',
+    "aliadoSignedAt" DATETIME,
+    "aliadoSignature" TEXT,
+    "adminSignedAt" DATETIME,
+    "adminSignature" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "Contract_aliadoId_fkey" FOREIGN KEY ("aliadoId") REFERENCES "Aliado" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "Contract_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "PartnerService" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "Contract_aliadoId_createdAt_idx" ON "Contract"("aliadoId", "createdAt");
+CREATE INDEX IF NOT EXISTS "Contract_status_idx" ON "Contract"("status");
+`
+
 // ============================================================
 // Medios — constantes y helpers
 // ============================================================
@@ -499,6 +578,8 @@ export class HubDB extends DurableObject {
     }
     // v9: ALQEMIA PARTNERS (catálogo de servicios + recursos). Idempotente.
     execScript(this.sql, MIGRATION_V9_PARTNERS_SQL)
+    // v10: PORTAL DE ALIADOS (sub-acceso, suscripciones, banners, contratos).
+    execScript(this.sql, MIGRATION_V10_ALIADOS_SQL)
   }
 
   // ============================================================

@@ -50,9 +50,11 @@ interface Env {
 const MURO_VIDEO_RE = /^muro\/muro-video(-v\d{1,15})?\.(mp4|webm|mov)$/
 /** Lección (clave única por subida — contenido inmutable) */
 const LESSON_RE = /^lessons\/[a-z0-9-]{6,64}\.(mp4|webm|mov)$/
+/** Vídeos de banners del portal de aliados */
+const BANNER_VIDEO_RE = /^banners\/[a-z0-9-]{6,64}\.(mp4|webm|mov)$/
 /** Portadas e imágenes (admin: posters/ y muro; miembros: posts/) */
 const IMAGE_RE =
-  /^(muro\/muro-poster(-v\d{1,15})?|posters\/[a-z0-9-]{6,64}|posts\/[a-z0-9-]{6,64})\.(jpe?g|png|webp)$/
+  /^(muro\/muro-poster(-v\d{1,15})?|posters\/[a-z0-9-]{6,64}|posts\/[a-z0-9-]{6,64}|banners\/[a-z0-9-]{6,64})\.(jpe?g|png|webp)$/
 
 const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024 * 1024 // 1,5 GB por archivo
 const MAX_PUT_BYTES = 3 * 1024 * 1024 // 3 MB de una vez (imágenes)
@@ -63,7 +65,7 @@ const VIDEO_TYPES = /^video\/(mp4|webm|quicktime)(;.*)?$/i
 const IMAGE_TYPES = /^image\/(jpe?g|png|webp)(;.*)?$/i
 
 function keyIsVideo(key: string): boolean {
-  return MURO_VIDEO_RE.test(key) || LESSON_RE.test(key)
+  return MURO_VIDEO_RE.test(key) || LESSON_RE.test(key) || BANNER_VIDEO_RE.test(key)
 }
 function keyIsImage(key: string): boolean {
   return IMAGE_RE.test(key)

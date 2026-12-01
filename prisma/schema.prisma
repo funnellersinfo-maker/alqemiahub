@@ -361,6 +361,8 @@ model PartnerService {
   updatedAt      DateTime @updatedAt
 
   resources PartnerResource[]
+  subscriptions AliadoSubscription[]
+  contracts Contract[]
 
   @@index([status])
   @@index([categoryId])
@@ -378,4 +380,97 @@ model PartnerResource {
   createdAt   DateTime @default(now())
 
   @@index([serviceId])
+}
+
+// ============================================================
+// ALIADOS — Sub-acceso externo a la plataforma (solo la sección
+// de servicios Partners). Se registran con su número de celular
+// (que es su clave por defecto) y generan un código de activación
+// que el titular introduce en el panel admin. El titular puede
+// bloquearlos en cualquier momento.
+// ============================================================
+
+model Aliado {
+  id           String    @id @default(cuid())
+  name         String
+  phone        String    @unique // dígitos only — también es su clave por defecto
+  email        String?
+  passwordHash String    // por defecto = hash del número; editable en su panel
+  accessCode   String    @unique // código de activación (ALI-XXXXXX) que entrega al titular
+  status       String    @default("PENDING") // PENDING | ACTIVE | BLOCKED
+  note         String? // nota interna del titular
+  activatedAt  DateTime?
+  blockedAt    DateTime?
+  lastActiveAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  subscriptions AliadoSubscription[]
+  contracts     Contract[]
+
+  @@index([status])
+}
+
+// Suscripción de un aliado a un servicio del catálogo Partners.
+// Acepta los términos y condiciones (versión registrada).
+model AliadoSubscription {
+  id              String   @id @default(cuid())
+  aliadoId        String
+  aliado          Aliado   @relation(fields: [aliadoId], references: [id], onDelete: Cascade)
+  serviceId       String
+  service         PartnerService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  termsAcceptedAt DateTime @default(now())
+  termsVersion    String   @default("v1")
+  createdAt       DateTime @default(now())
+
+  @@unique([aliadoId, serviceId])
+  @@index([serviceId])
+}
+
+// Banners publicitarios del portal de aliados (los gestiona el
+// titular: imagen subida, vídeo o enlace con CTA).
+model PartnerBanner {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String   @default("")
+  imageUrl  String? // /api/media/banners/… (almacén de medios)
+  videoUrl  String? // /api/media/banners/… o YouTube/enlace externo
+  ctaLabel  String? // texto del botón (vacío = sin botón)
+  ctaUrl    String? // destino del CTA
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, order])
+}
+
+// Contrato digital entre ALQEMIA y un aliado por un servicio.
+// Comisión por nivel: 30% normal · 40% tras 50 ventas firmadas.
+// Ambas partes firman (firma dibujada + fecha); historial completo.
+model Contract {
+  id           String   @id @default(cuid())
+  aliadoId     String
+  aliado       Aliado   @relation(fields: [aliadoId], references: [id], onDelete: Cascade)
+  serviceId    String?
+  service      PartnerService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  title        String
+  amount       Float    @default(0) // monto del trato
+  currency     String   @default("USD")
+  commissionPct Int     @default(30) // 30 normal · 40 nivel vara alta
+  scope        String   @default("") // alcance del acuerdo
+  paymentTerms String   @default("") // forma y plazos de pago
+  startDate    DateTime?
+  duration     String   @default("") // vigencia (texto libre)
+  extras       String   @default("") // cláusulas adicionales
+  status       String   @default("DRAFT") // DRAFT | PENDING | SIGNED | CANCELLED
+  aliadoSignedAt  DateTime?
+  aliadoSignature String? // dataURL de la firma dibujada
+  adminSignedAt   DateTime?
+  adminSignature  String? // dataURL de la firma del titular
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([aliadoId, createdAt])
+  @@index([status])
 }

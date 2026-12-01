@@ -20,13 +20,14 @@ const MAX_PUT_BYTES = 3 * 1024 * 1024
 
 const MURO_VIDEO_RE = /^muro\/muro-video(-v\d{1,15})?\.(mp4|webm|mov)$/
 const LESSON_RE = /^lessons\/[a-z0-9-]{6,64}\.(mp4|webm|mov)$/
+const BANNER_VIDEO_RE = /^banners\/[a-z0-9-]{6,64}\.(mp4|webm|mov)$/
 const IMAGE_RE =
-  /^(muro\/muro-poster(-v\d{1,15})?|posters\/[a-z0-9-]{6,64}|posts\/[a-z0-9-]{6,64})\.(jpe?g|png|webp)$/
+  /^(muro\/muro-poster(-v\d{1,15})?|posters\/[a-z0-9-]{6,64}|posts\/[a-z0-9-]{6,64}|banners\/[a-z0-9-]{6,64})\.(jpe?g|png|webp)$/
 const VIDEO_TYPES = /^video\/(mp4|webm|quicktime)(;.*)?$/i
 const IMAGE_TYPES = /^image\/(jpe?g|png|webp)(;.*)?$/i
 
 function keyKnown(key: string): boolean {
-  return MURO_VIDEO_RE.test(key) || LESSON_RE.test(key) || IMAGE_RE.test(key)
+  return MURO_VIDEO_RE.test(key) || LESSON_RE.test(key) || BANNER_VIDEO_RE.test(key) || IMAGE_RE.test(key)
 }
 
 async function uploadsDir(): Promise<string> {

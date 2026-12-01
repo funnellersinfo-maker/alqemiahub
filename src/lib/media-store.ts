@@ -18,8 +18,8 @@ export const MAX_MEDIA_BYTES = 95 * 1024 * 1024
  */
 export const MEDIA_KEY_RE = new RegExp(
   [
-    "^(muro/muro-video(-v\\d{1,15})?|lessons/[a-z0-9-]{6,64})\\.(mp4|webm|mov)$",
-    "^(muro/muro-poster(-v\\d{1,15})?|posters/[a-z0-9-]{6,64}|posts/[a-z0-9-]{6,64})\\.(jpe?g|png|webp)$",
+    "^(muro/muro-video(-v\\d{1,15})?|lessons/[a-z0-9-]{6,64}|banners/[a-z0-9-]{6,64})\\.(mp4|webm|mov)$",
+    "^(muro/muro-poster(-v\\d{1,15})?|posters/[a-z0-9-]{6,64}|posts/[a-z0-9-]{6,64}|banners/[a-z0-9-]{6,64})\\.(jpe?g|png|webp)$",
   ].join("|")
 )
 

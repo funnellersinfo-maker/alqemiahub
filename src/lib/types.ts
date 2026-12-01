@@ -438,6 +438,114 @@ export type PartnerServiceDTO = {
 }
 
 // ============================================================
+// PORTAL DE ALIADOS — sub-acceso externo (solo servicios Partners)
+// ============================================================
+
+export type AliadoStatus = "PENDING" | "ACTIVE" | "BLOCKED"
+
+export const ALIADO_STATUS_LABEL: Record<AliadoStatus, string> = {
+  PENDING: "Pendiente",
+  ACTIVE: "Activo",
+  BLOCKED: "Bloqueado",
+}
+
+export const ALIADO_TERMS_DEFAULT = `TÉRMINOS Y CONDICIONES DEL PROGRAMA DE ALIADOS — ALQEMIA
+
+1. Rol del aliado. El aliado ( tú ) promociona los servicios del catálogo de ALQEMIA PARTNERS y percibe una comisión por venta cerrada. El aliado NO participa en ningún proceso técnico: diseño, desarrollo, implementación, configuración, soporte y entrega son realizados íntegramente por el equipo interno de ALQEMIA.
+
+2. Propiedad de los clientes. Todos los clientes generados a través de este programa son clientes de ALQEMIA. El aliado actúa como referidor comercial y no adquiere ningún derecho sobre la relación con el cliente, sus datos o su facturación futura.
+
+3. Comisión. La comisión normal es del 30% del monto de cada venta cerrada y pagada, establecida en el contrato correspondiente. Al superar 50 ventas firmadas, el aliado asciende al nivel VARA ALTA con una comisión del 40%. Las comisiones se pagan según lo pactado en cada contrato.
+
+4. Contratos. Cada acuerdo se formaliza mediante un contrato digital firmado por ambas partes. El contrato define monto, alcance, forma de pago y vigencia. El historial de contratos queda visible para ambas partes.
+
+5. Apoyo en cierre (opcional). A solicitud del aliado, el equipo interno de ALQEMIA puede acompañar el proceso de cierre en una sesión de presentación en vivo con el comercio, negocio o emprendimiento cliente. Este apoyo es opcional, lo gestiona ALQEMIA y no modifica la comisión pactada.
+
+6. Activación de la cuenta. La cuenta del aliado se crea con su número de celular como clave de acceso y se activa únicamente cuando el titular valida el código de registro desde el panel interno. ALQEMIA se reserva el derecho de suspender o bloquear cuentas que incumplan estos términos.
+
+7. Uso del material. Los recursos comerciales publicados (presentaciones, catálogos, guiones, imágenes) son propiedad de ALQEMIA y se entregan exclusivamente para apoyar la venta de los servicios del catálogo. No pueden modificarse, revenderse ni usarse para promocionar servicios de terceros.
+
+Al aceptar, el aliado confirma haber leído y aceptado estos términos en su totalidad.`
+
+export type AliadoDTO = {
+  id: string
+  name: string
+  phone: string
+  email: string | null
+  status: AliadoStatus | string
+  accessCode?: string // solo visible mientras está PENDIENTE (para entregárselo al titular)
+  note?: string | null // solo en el panel admin
+  createdAt: string
+  activatedAt: string | null
+  subscriptionsCount: number
+  signedContractsCount: number
+  totalCommissionEarned: number
+  commissionPct: number // 30 o 40 según nivel
+  nextTierAt: number // 50 — umbral para el 40%
+}
+
+export type AliadoSubscriptionDTO = {
+  id: string
+  acceptedAt: string
+  termsVersion: string
+  service: {
+    id: string
+    title: string
+    slug: string
+    tagline: string
+    image: string | null
+    commissionPct: number
+    category: { id: string; name: string } | null
+  }
+}
+
+export type PartnerBannerDTO = {
+  id: string
+  title: string
+  subtitle: string
+  imageUrl: string | null
+  videoUrl: string | null
+  ctaLabel: string | null
+  ctaUrl: string | null
+  order: number
+  active: boolean
+}
+
+export type ContractStatus = "DRAFT" | "PENDING" | "SIGNED" | "CANCELLED"
+
+export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
+  DRAFT: "Borrador",
+  PENDING: "Pendiente de firma",
+  SIGNED: "Firmado",
+  CANCELLED: "Anulado",
+}
+
+export type ContractDTO = {
+  id: string
+  aliadoId: string
+  aliado: { id: string; name: string; phone: string } | null
+  serviceId: string | null
+  service: { id: string; title: string } | null
+  title: string
+  amount: number
+  currency: string
+  commissionPct: number
+  commissionAmount: number
+  scope: string
+  paymentTerms: string
+  startDate: string | null
+  duration: string
+  extras: string
+  status: ContractStatus | string
+  aliadoSignedAt: string | null
+  aliadoSignature: string | null
+  adminSignedAt: string | null
+  adminSignature: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+// ============================================================
 // ASISTENTE IA
 // ============================================================
 
