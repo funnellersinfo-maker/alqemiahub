@@ -96,25 +96,25 @@ export function PendingActivation({
           </p>
         </div>
 
-        {/* Acciones */}
+        {/* Acciones — apiladas en móvil, con texto que nunca se corta */}
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
           <Button
             type="button"
-            className="btn-gold h-11 flex-1 font-semibold"
+            className="btn-gold h-11 min-w-0 flex-1 whitespace-normal px-4 font-semibold leading-tight"
             onClick={onRefresh}
             disabled={refreshing || loggingOut}
           >
-            {refreshing ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-            Ya me activaron · Revisar de nuevo
+            {refreshing ? <Loader2 className="shrink-0 animate-spin" aria-hidden /> : <RefreshCw className="shrink-0" aria-hidden />}
+            Revisar de nuevo
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-11 flex-1 border-zinc-800 text-zinc-300 hover:border-gold/40 hover:text-gold-bright"
+            className="h-11 min-w-0 flex-1 whitespace-normal border-zinc-800 px-4 leading-tight text-zinc-300 hover:border-gold/40 hover:text-gold-bright"
             onClick={onLogout}
             disabled={refreshing || loggingOut}
           >
-            {loggingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />}
+            {loggingOut ? <Loader2 className="shrink-0 animate-spin" aria-hidden /> : <LogOut className="shrink-0" aria-hidden />}
             Cerrar sesión
           </Button>
         </div>

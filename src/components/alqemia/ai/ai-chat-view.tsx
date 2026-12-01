@@ -777,7 +777,8 @@ export function AiChatView() {
     } else {
       await sendText(text)
     }
-    textareaRef.current?.focus()
+    // Sin focus automático al terminar la respuesta: en móvil reabre
+    // el teclado sin que el usuario lo pida.
   }
 
   // ============================================================
