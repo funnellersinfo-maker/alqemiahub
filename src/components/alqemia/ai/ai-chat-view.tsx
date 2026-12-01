@@ -247,10 +247,10 @@ function ImageMessage({
   )
 }
 
-/** Burbuja en vivo: el texto del stream + cursor titilante + fuentes web. */
+/** Burbuja en vivo: el texto del stream + cursor sutil + fuentes web. */
 function StreamingBubble({ text, sources }: { text: string; sources: Source[] }) {
   return (
-    <div className="flex w-full gap-2.5">
+    <div className="oracle-live-bubble flex w-full gap-2.5">
       <OracleAvatar live />
       <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-zinc-800 bg-zinc-950/80 px-4 py-2.5 text-sm leading-relaxed text-zinc-200 sm:max-w-[75%]">
         {sources.length > 0 && (
@@ -518,7 +518,42 @@ export function AiChatView() {
   const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // ---- Barrido tipográfico suave: el stream llega en chunks desiguales;
+  // aquí se revela a ritmo constante y natural (efecto "pluma dorada"). ----
+  const streamTargetRef = useRef("")
+  const streamShownRef = useRef(0)
+  const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const busy = phase !== "idle"
+
+  const stopStreamSweep = useCallback(() => {
+    if (streamTimerRef.current !== null) {
+      clearInterval(streamTimerRef.current)
+      streamTimerRef.current = null
+    }
+  }, [])
+
+  const startStreamSweep = useCallback(() => {
+    if (streamTimerRef.current !== null) return
+    streamTimerRef.current = setInterval(() => {
+      const target = streamTargetRef.current
+      const shown = streamShownRef.current
+      if (shown >= target.length) return
+      const remaining = target.length - shown
+      // Adaptativo: alcanza al stream sin brusquedad (mín. 2 chars, máx. ~1/14 del resto)
+      const step = Math.max(2, Math.ceil(remaining / 14))
+      let next = Math.min(target.length, shown + step)
+      // Corta en un espacio cercano para que el barrido respete las palabras
+      if (next < target.length) {
+        const softBreak = target.lastIndexOf(" ", next)
+        if (softBreak > shown + 1) next = softBreak
+      }
+      streamShownRef.current = next
+      setStreamText(target.slice(0, next))
+    }, 38)
+  }, [])
+
+  // Limpieza global al desmontar
+  useEffect(() => stopStreamSweep, [stopStreamSweep])
 
   // ---- Persistencia de la conversación activa (localStorage por usuario) ----
   const lsKey = user ? `alqemia:oracle-conv:${user.id}` : null
@@ -608,9 +643,13 @@ export function AiChatView() {
     [queryClient]
   )
 
-  // Auto-scroll al último mensaje / al texto que crece
+  // Auto-scroll al último mensaje / al texto que crece.
+  // Durante el barrido en vivo: scroll directo (sin smooth) para no trabar en móvil.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+    bottomRef.current?.scrollIntoView({
+      behavior: phase === "streaming" ? "auto" : "smooth",
+      block: "end",
+    })
   }, [messages.length, activeId, streamText, phase, optimistic, streamError])
 
   // ============================================================
@@ -625,6 +664,12 @@ export function AiChatView() {
     setStreamText("")
     setSources([])
     setStreamError(null)
+    // En móvil: soltar el foco al enviar para que el teclado se cierre
+    // y NO vuelva a abrirse solo durante ni al terminar la respuesta.
+    textareaRef.current?.blur()
+    streamTargetRef.current = ""
+    streamShownRef.current = 0
+    stopStreamSweep()
 
     let convId = convIdAtSend
     let userConfirmed: ChatMsg | null = null
@@ -679,7 +724,9 @@ export function AiChatView() {
             setSources(ev.results.slice(0, 5))
           } else if (ev.t === "delta") {
             acc += ev.v
-            setStreamText(acc)
+            // Alimentar el barrido suave en vez de pintar el chunk crudo
+            streamTargetRef.current = acc
+            startStreamSweep()
             setPhase("streaming")
           } else if (ev.t === "done") {
             doneMsg = ev.msg
@@ -688,6 +735,9 @@ export function AiChatView() {
           }
         }
       }
+
+      // El stream terminó: detener el barrido (lo confirmado reemplaza al vivo)
+      stopStreamSweep()
 
       if (doneMsg) {
         const finalConv = convId
@@ -719,10 +769,15 @@ export function AiChatView() {
       setStreamError(msg)
       toast.error(msg)
     } finally {
+      stopStreamSweep()
+      streamTargetRef.current = ""
+      streamShownRef.current = 0
       setOptimistic(null)
       setStreamText("")
       setSources([])
       setPhase("idle")
+      // Sin focus automático al terminar la respuesta: en móvil reabre
+      // el teclado sin que el usuario lo pida.
     }
   }
 
@@ -735,6 +790,7 @@ export function AiChatView() {
     setOptimistic(tmpMsg({ id: `tmp-i-${Date.now()}`, role: "user", content: prompt, conversationId: convIdAtSend }))
     setPhase("forging")
     setStreamError(null)
+    textareaRef.current?.blur() // móvil: cerrar teclado al enviar
 
     try {
       const res = await fetch("/api/ai/image", {
@@ -802,7 +858,7 @@ export function AiChatView() {
     setRenamingId(null)
     setSheetOpen(false)
     setInput("")
-    textareaRef.current?.focus()
+    // Sin focus(): en móvil abriría el teclado sin intervención del usuario
   }, [busy, setActive])
 
   const startRename = useCallback((c: ConversationSummary) => {
@@ -891,7 +947,8 @@ export function AiChatView() {
     } else {
       setInput(s.label)
     }
-    textareaRef.current?.focus()
+    // Sin focus(): el usuario decide cuándo abrir el teclado; el chip ya
+    // dejó el texto listo para enviar con Enter cuando él quiera.
   }
 
   const status =

@@ -738,20 +738,40 @@
   color: #f5d77a;
 }
 
-/* Cursor titilante del Oráculo mientras escribe en vivo */
+/* Cursor del Oráculo mientras escribe en vivo: sutil, dorado, respiración suave */
 .oracle-cursor {
   display: inline-block;
-  width: 0.5em;
-  height: 1.05em;
+  width: 2px;
+  height: 0.95em;
   margin-left: 2px;
   vertical-align: text-bottom;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #f5d77a, #d4af37);
-  animation: oracle-blink 0.9s steps(2, start) infinite;
+  border-radius: 1px;
+  background: #d4af37;
+  opacity: 0.7;
+  animation: oracle-breathe 1.6s ease-in-out infinite;
 }
-@keyframes oracle-blink {
-  to {
+@keyframes oracle-breathe {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* Burbuja en vivo: entrada suave y sin saltos bruscos */
+.oracle-live-bubble {
+  animation: oracle-fade-in 0.45s ease-out both;
+}
+@keyframes oracle-fade-in {
+  from {
     opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
