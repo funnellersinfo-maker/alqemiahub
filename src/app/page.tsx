@@ -5,7 +5,7 @@
 // Splash → AuthView → OnboardingFlow → AppShell
 // ============================================================
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useSession, signOut } from "next-auth/react"
 import { useQueryClient } from "@tanstack/react-query"
 import { ShieldAlert, Loader2 } from "lucide-react"
@@ -14,6 +14,7 @@ import { useMe } from "@/hooks/use-me"
 import { AuthView } from "@/components/alqemia/auth-view"
 import { OnboardingFlow } from "@/components/alqemia/onboarding-flow"
 import { AppShell } from "@/components/alqemia/app-shell"
+import { AliadosPortal } from "@/components/alqemia/aliados/aliados-portal"
 import { XpToaster } from "@/components/alqemia/xp-toaster"
 import { AlchemyBackground } from "@/components/alqemia/fx/alchemy-background"
 import { GoldenPortal } from "@/components/alqemia/fx/golden-portal"
@@ -62,6 +63,21 @@ export default function Home() {
   const { data, isLoading, isError } = useMe()
   const queryClient = useQueryClient()
 
+  // PORTAL DE ALIADOS — sub-acceso externo por enlace propio:
+  //   alqemiahub.pages.dev/?portal=aliados  (o con #aliados)
+  // Es una mini-app aparte (sin NextAuth, sin navegación del Hub):
+  // los aliados solo ven su sección de servicios.
+  const [aliadosPortal, setAliadosPortal] = useState(false)
+  useEffect(() => {
+    const check = () => {
+      const q = new URLSearchParams(window.location.search).get("portal")
+      setAliadosPortal(q === "aliados" || window.location.hash === "#aliados")
+    }
+    check()
+    window.addEventListener("hashchange", check)
+    return () => window.removeEventListener("hashchange", check)
+  }, [])
+
   // Sesión huérfana: la cookie apunta a una cuenta que ya no existe en la BD
   // (p. ej. tras un reset del seed). Se cierra la sesión automáticamente y
   // el usuario vuelve a La Primera Puerta en lugar de quedarse en el splash.
@@ -70,6 +86,9 @@ export default function Home() {
       void signOut({ callbackUrl: "/" })
     }
   }, [status, isError])
+
+  // 0) Enlace del portal de aliados → mini-app externa
+  if (aliadosPortal) return <AliadosPortal />
 
   // 1) Sesión cargando
   if (status === "loading") return <Splash />

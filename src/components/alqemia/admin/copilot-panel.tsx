@@ -325,7 +325,9 @@ export function CopilotPanel() {
           const valid = parsed.filter(isStoredMessage).map((m) => ({
             ...m,
             id: typeof m.id === "string" ? m.id : uid(),
-            actions: Array.isArray(m.actions) ? m.actions.filter(isStoredAction) : undefined,
+            actions: Array.isArray(m.actions)
+              ? m.actions.filter(isStoredAction).map((a) => ({ tool: a.tool, ok: a.ok === true, summary: a.summary }))
+              : undefined,
           }))
           setMessages(valid.slice(-MAX_MESSAGES))
         }
@@ -359,13 +361,16 @@ export function CopilotPanel() {
     return () => clearTimeout(t)
   }, [loading])
 
-  // --- Auto-resize del textarea (1-5 filas) ---
+  // --- Auto-resize del textarea (1-5 filas); también al restaurar texto tras un error ---
   const resizeTextarea = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
     el.style.height = "auto"
     el.style.height = `${Math.min(el.scrollHeight, 5 * 26)}px`
   }, [])
+  useEffect(() => {
+    resizeTextarea()
+  }, [input, resizeTextarea])
 
   // --- Adjuntos ---
   const addFiles = useCallback(
@@ -467,7 +472,7 @@ export function CopilotPanel() {
         // El mensaje no se perdió: vuelve al campo de texto con sus adjuntos para reintentar
         setMessages(messages)
         setInput(content)
-        setAttachments(atts.length > 0 ? attachments : [])
+        setAttachments(attachments)
         toast.error(e instanceof Error ? e.message : "El copilot no pudo responder. Intenta de nuevo.")
       } finally {
         setLoading(false)
@@ -548,7 +553,6 @@ export function CopilotPanel() {
         role="log"
         aria-live="polite"
         aria-label="Conversación con el copilot"
-        className="thin-scrollbar max-h-[60vh] flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
         className={cn("thin-scrollbar max-h-[60vh] flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5", empty ? "min-h-[280px]" : "min-h-[240px]")}
       >
         {empty ? (

@@ -66,6 +66,8 @@ import { InvitesManager } from "@/components/alqemia/admin/invites-manager"
 import { LiveManager } from "@/components/alqemia/admin/live-manager"
 import { StudioManager } from "@/components/alqemia/admin/studio-manager"
 import { PartnersManager } from "@/components/alqemia/admin/partners-manager"
+import { AliadosManager } from "@/components/alqemia/admin/aliados-manager"
+import { CopilotPanel } from "@/components/alqemia/admin/copilot-panel"
 import { AdminSettings } from "@/components/alqemia/admin/admin-settings"
 import { adminFetch, isLockedError } from "@/components/alqemia/admin/admin-fetch"
 import { AlqemiaLetters } from "@/components/alqemia/fx/alqemia-lettering"
@@ -733,6 +735,8 @@ export function AdminView() {
           <TabsTrigger value="envivo">En Vivo</TabsTrigger>
           <TabsTrigger value="estudio">Estudio</TabsTrigger>
           <TabsTrigger value="partners">Partners</TabsTrigger>
+          <TabsTrigger value="aliados">Aliados</TabsTrigger>
+          <TabsTrigger value="copilot">Copilot IA</TabsTrigger>
           <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
         </TabsList>
         <TabsContent value="resumen" className="mt-4">
@@ -755,6 +759,12 @@ export function AdminView() {
         </TabsContent>
         <TabsContent value="partners" className="mt-4">
           <PartnersManager />
+        </TabsContent>
+        <TabsContent value="aliados" className="mt-4">
+          <AliadosManager />
+        </TabsContent>
+        <TabsContent value="copilot" className="mt-4">
+          <CopilotPanel />
         </TabsContent>
         <TabsContent value="ajustes" className="mt-4">
           <AdminSettings />

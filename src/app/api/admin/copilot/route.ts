@@ -207,6 +207,18 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null"
 }
 
+/** true si el texto completo es un objeto JSON (sin acciones válidas). */
+function isJsonObject(text: string): boolean {
+  const t = text.trim()
+  if (!t.startsWith("{") || !t.endsWith("}")) return false
+  try {
+    const v = JSON.parse(t) as unknown
+    return !!v && typeof v === "object" && !Array.isArray(v)
+  } catch {
+    return false
+  }
+}
+
 /** Respuesta de respaldo si se agotó el loop o el tiempo sin texto final del modelo. */
 function buildFallbackReply(actions: { tool: string; ok: boolean; summary: string }[]): string {
   if (actions.length === 0) {
@@ -247,12 +259,25 @@ export async function POST(req: Request) {
       // Guardia de tiempo: si ya casi agotamos el presupuesto, cerramos con el resumen
       if (Date.now() - startedAt > TIME_BUDGET_MS) break
 
-      const output = await oracleCompleteWith(COPILOT_SYSTEM_PROMPT, context, { maxTokens: MAX_TOKENS })
+      let output: string
+      try {
+        output = await oracleCompleteWith(COPILOT_SYSTEM_PROMPT, context, { maxTokens: MAX_TOKENS })
+      } catch (e) {
+        // Motor de IA caído: si ya se ejecutaron acciones, se reportan los resultados
+        // reales; si no, error claro (503) para que el titular reintente.
+        console.error("[copilot] motor de IA no disponible:", e instanceof Error ? e.message : e)
+        if (executed.length > 0) {
+          reply = buildFallbackReply(executed)
+          break
+        }
+        throw new ApiError(503, "El motor de IA no responde en este momento. Intenta de nuevo en unos segundos.")
+      }
       const actions = parseActions(output)
 
       if (!actions) {
-        // Respuesta final en lenguaje natural
-        reply = output.trim() || buildFallbackReply(executed)
+        // Respuesta final en lenguaje natural. Si el modelo devolvió un JSON
+        // sin acciones válidas (p. ej. {"actions":[]}), no se muestra el JSON crudo.
+        reply = isJsonObject(output) ? buildFallbackReply(executed) : output.trim() || buildFallbackReply(executed)
         break
       }
 
