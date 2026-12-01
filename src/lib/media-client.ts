@@ -15,10 +15,38 @@ const MAX_PART_ATTEMPTS = 3
 
 export type UploadProgress = (pct: number) => void
 
-function adminKey(): string {
+function storedAdminKey(): string {
   try {
     return localStorage.getItem("alqemia-admin-key") ?? ""
   } catch {
+    return ""
+  }
+}
+
+/**
+ * Clave de admin garantizada para las peticiones de medios.
+ * Si el panel se abrió por sesión de ADMIN (sin escribir la clave),
+ * localStorage está vacío y el worker de medios rechazaría con 401.
+ * En ese caso pide un ticket a la app (que sí valida la sesión),
+ * lo cachea en localStorage y lo devuelve.
+ */
+async function ensureAdminKey(): Promise<string> {
+  const stored = storedAdminKey()
+  if (stored) return stored
+  try {
+    const res = await fetch("/api/admin/media-ticket")
+    if (!res.ok) throw new Error(`ticket-${res.status}`)
+    const data = (await res.json()) as { key?: string }
+    const key = typeof data.key === "string" ? data.key : ""
+    if (!key) throw new Error("ticket-vacío")
+    try {
+      localStorage.setItem("alqemia-admin-key", key)
+    } catch {
+      /* almacenamiento no disponible: se usa solo en esta petición */
+    }
+    return key
+  } catch {
+    // Sin ticket → se envía vacío y el servidor responderá 401
     return ""
   }
 }
@@ -53,7 +81,7 @@ export async function uploadVideoChunked(opts: {
   // 1) begin
   const beginRes = await fetch("/api/media/admin/upload-begin", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-admin-key": adminKey() },
+    headers: { "content-type": "application/json", "x-admin-key": await ensureAdminKey() },
     body: JSON.stringify({ key, contentType, size }),
     signal,
   })
@@ -81,7 +109,7 @@ export async function uploadVideoChunked(opts: {
           `/api/media/admin/upload-part?uploadId=${encodeURIComponent(uploadId)}&key=${encodeURIComponent(key)}&n=${n}`,
           {
             method: "PUT",
-            headers: { "content-type": "application/octet-stream", "x-admin-key": adminKey() },
+            headers: { "content-type": "application/octet-stream", "x-admin-key": await ensureAdminKey() },
             body: blob,
             signal,
           }
@@ -108,7 +136,7 @@ export async function uploadVideoChunked(opts: {
   // 3) complete
   const completeRes = await fetch("/api/media/admin/upload-complete", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-admin-key": adminKey() },
+    headers: { "content-type": "application/json", "x-admin-key": await ensureAdminKey() },
     body: JSON.stringify({ uploadId, key, parts }),
     signal,
   })
@@ -121,7 +149,7 @@ async function abortUpload(uploadId: string, key: string): Promise<void> {
   try {
     await fetch("/api/media/admin/upload-abort", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-admin-key": adminKey() },
+      headers: { "content-type": "application/json", "x-admin-key": await ensureAdminKey() },
       body: JSON.stringify({ uploadId, key }),
     })
   } catch {
@@ -141,7 +169,7 @@ export async function uploadImageAsAdmin(opts: {
     method: "PUT",
     headers: {
       "content-type": blob.type || "image/jpeg",
-      "x-admin-key": adminKey(),
+      "x-admin-key": await ensureAdminKey(),
     },
     body: blob,
   })
@@ -188,6 +216,6 @@ export async function uploadMemberImage(opts: {
 export async function deleteMediaByKey(key: string): Promise<void> {
   await fetch(`/api/media/admin/delete?key=${encodeURIComponent(key)}`, {
     method: "DELETE",
-    headers: { "x-admin-key": adminKey() },
+    headers: { "x-admin-key": await ensureAdminKey() },
   }).catch(() => {})
 }
