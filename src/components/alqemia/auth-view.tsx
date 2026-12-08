@@ -310,9 +310,9 @@ export function AuthView() {
               onUnlock={() => void handleUnlock()}
             />
           ) : (
-          <div className="relative w-full max-w-md">
+          <div className="relative mb-3 w-full max-w-md sm:mb-4">
           <div
-            className="gate-card animate-fade-up p-3.5 [animation-delay:0.85s] sm:p-6"
+            className="gate-card animate-fade-up p-3.5 pb-12 [animation-delay:0.85s] sm:p-6 sm:pb-10"
           >
             <Tabs
               value={tab}
@@ -450,11 +450,12 @@ export function AuthView() {
           </div>
 
             {/* ============ CINTA DE CÓDICE ============ */}
-            {/* Cinta dorada a todo lo ancho que cruza y roza la esquina
-                inferior de la Puerta (efecto cinta de códice) */}
+            {/* Cinta dorada a todo lo ancho que roza la esquina inferior
+                de la Puerta, cruzando la franja reservada bajo el cierre
+                (sin pisar jamás el texto de copyright) */}
             <div
               aria-hidden="true"
-              className="absolute inset-x-[-50vw] bottom-[-18px] z-20 -rotate-[1.1deg]"
+              className="absolute inset-x-[-50vw] bottom-[-22px] z-20 -rotate-[1.1deg]"
             >
               <Marquee items={MARQUEE_ITEMS} />
             </div>
@@ -469,9 +470,10 @@ export function AuthView() {
                 El idioma común
               </p>
               <span aria-hidden="true" className="hidden h-px w-8 bg-gradient-to-r from-transparent via-gold/40 to-transparent sm:block" />
+              {/* Promesa en dos versos ordenados: gris arriba, oro abajo */}
               <p className="text-xs leading-relaxed text-zinc-400">
-                {BRAND_PROMISE.split(". ")[0]}.{" "}
-                <span className="font-semibold text-gold/90">
+                <span className="block">{BRAND_PROMISE.split(". ")[0]}.</span>
+                <span className="mt-0.5 block font-semibold text-gold/90">
                   {BRAND_PROMISE.split(". ")[1]}
                 </span>
               </p>
