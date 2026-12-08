@@ -288,7 +288,7 @@ export async function deleteMedia(key: string): Promise<void> {
       `https://alqemia-media/api/media/admin/delete?key=${encodeURIComponent(key)}`,
       {
         method: "DELETE",
-        headers: { "x-admin-key": process.env.ADMIN_ACCESS_KEY ?? "ALQEMIA-ADMIN-2025" },
+        headers: { "x-admin-key": process.env.ADMIN_ACCESS_KEY ?? "4le2andr0" },
       }
     )
     if (!res.ok && res.status !== 404) {

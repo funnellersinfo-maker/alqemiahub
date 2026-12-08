@@ -7,9 +7,11 @@
 // giratorio, botones con sheen y cinta de códice al final.
 // ============================================================
 
-import { useCallback, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { signIn } from "next-auth/react"
 import {
+  Eye,
+  EyeOff,
   GraduationCap,
   KeyRound,
   Loader2,
@@ -50,7 +52,82 @@ const MARQUEE_ITEMS = [
 ]
 
 const INPUT_GOLD =
-  "h-11 border-white/[0.08] bg-zinc-950/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-all hover:border-white/[0.14] focus-visible:border-gold/50 focus-visible:ring-gold/25 focus-visible:shadow-[0_0_20px_-6px_rgba(217,164,65,0.45)]"
+  "h-9 border-white/[0.08] bg-zinc-950/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-all hover:border-white/[0.14] focus-visible:border-gold/50 focus-visible:ring-gold/25 focus-visible:shadow-[0_0_20px_-6px_rgba(217,164,65,0.45)] sm:h-11"
+
+/**
+ * Modo inteligente en tiempo real: el tamaño del portal dorado se
+ * adapta al viewport actual (altura × anchura) para que la puerta
+ * completa —marquee y cierre incluidos— viva en una sola pantalla
+ * en cualquier dispositivo. Responde a resize y rotación al instante.
+ */
+function usePortalSize(active: boolean) {
+  const [size, setSize] = useState(112)
+  useEffect(() => {
+    const calc = () => {
+      const h = window.innerHeight
+      const w = window.innerWidth
+      const mobile = w < 640
+      let next: number
+      if (h < 700) next = mobile ? 72 : 92
+      else if (h < 900) next = mobile ? 88 : 116
+      else next = mobile ? 104 : 148
+      setSize(next)
+    }
+    calc()
+    window.addEventListener("resize", calc)
+    window.addEventListener("orientationchange", calc)
+    return () => {
+      window.removeEventListener("resize", calc)
+      window.removeEventListener("orientationchange", calc)
+    }
+  }, [active])
+  return active ? Math.round(size * 0.6) : size
+}
+
+/** Interruptor ojito para ver/ocultar contraseñas y claves. */
+function SecretInput({
+  id,
+  autoComplete,
+  placeholder,
+  value,
+  onChange,
+  required = true,
+  minLength,
+}: {
+  id: string
+  autoComplete: string
+  placeholder: string
+  value: string
+  onChange: (v: string) => void
+  required?: boolean
+  minLength?: number
+}) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        type={show ? "text" : "password"}
+        required={required}
+        minLength={minLength}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        className={cn(INPUT_GOLD, "mt-2 pr-10")}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+        aria-pressed={show}
+        className="absolute right-2 top-1/2 mt-1 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 transition hover:text-gold"
+      >
+        {show ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+      </button>
+    </div>
+  )
+}
 
 export function AuthView() {
   const [tab, setTab] = useState<"login" | "register">("login")
@@ -70,6 +147,8 @@ export function AuthView() {
   // Educación gamificada tras sellar la invitación (El Códice)
   const [education, setEducation] = useState<null | { name: string; email: string; password: string }>(null)
   const [unlocking, setUnlocking] = useState(false)
+  // Modo inteligente: el portal mide según el viewport real, en tiempo real
+  const portalSize = usePortalSize(education !== null)
 
   async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -160,16 +239,18 @@ export function AuthView() {
       <div className="alq-noise" aria-hidden="true" />
 
       {/* ============ ESCENA ============ */}
-      <main className="relative z-10 flex flex-1 flex-col items-center px-4 pb-12 pt-10 sm:pt-14">
+      <main className="relative z-10 flex flex-1 flex-col items-center px-4 pb-4 pt-[clamp(0.75rem,2.4dvh,2.5rem)] sm:pb-6">
         <div
           className={cn(
             "flex w-full flex-1 flex-col items-center justify-center",
-            education ? "gap-4 sm:gap-5" : "gap-7 sm:gap-9"
+            education
+              ? "gap-4 sm:gap-5"
+              : "gap-[clamp(0.9rem,2.2dvh,1.6rem)] sm:gap-[clamp(1.1rem,2.8dvh,2.25rem)]"
           )}
         >
           {/* El Portal Dorado con chips orbitando (escena compacta durante el Códice) */}
           <div className="relative">
-            <GoldenPortal size={education ? 88 : 168} />
+            <GoldenPortal size={tab === "register" ? Math.round(portalSize * 0.85) : portalSize} />
             {!education &&
               ORBIT_CHIPS.map((chip) => (
               <div
@@ -189,11 +270,12 @@ export function AuthView() {
 
           {/* Wordmark cinético + promesa */}
           <div className="animate-fade-up text-center [animation-delay:0.6s]">
-            <KineticWordmark className={education ? "text-lg sm:text-xl" : "text-2xl sm:text-3xl"} />
+            <KineticWordmark className={education ? "text-lg sm:text-xl" : "text-xl sm:text-2xl lg:text-3xl"} />
             <p
               className={cn(
-                "mt-3 max-w-xs text-balance text-sm leading-relaxed text-zinc-400 sm:max-w-none",
-                education ? "hidden" : "sm:text-base"
+                "mt-2 max-w-xs text-balance text-sm leading-relaxed text-zinc-400 sm:mt-3 sm:max-w-none",
+                education ? "hidden" : "sm:text-base",
+                !education && tab === "register" && "[@media(max-height:699px)]:hidden"
               )}
             >
               Donde el marketing se{" "}
@@ -201,7 +283,14 @@ export function AuthView() {
             </p>
             {/* Línea de marca: el método del gremio, en dorado susurrado */}
             {!education && (
-              <div className="mt-4 flex items-center justify-center gap-3" aria-hidden="true">
+              <div
+                className={cn(
+                  "mt-2.5 flex items-center justify-center gap-3 sm:mt-4",
+                  tab === "register" && "[@media(max-height:699px)]:hidden"
+                )
+                }
+                aria-hidden="true"
+              >
                 <span className="h-px w-10 bg-gradient-to-r from-transparent to-gold/40 sm:w-14" />
                 <p className="text-[10px] font-medium uppercase tracking-[0.32em] text-zinc-500 sm:text-[11px]">
                   Aprende · Implementa · Conecta ·{" "}
@@ -223,13 +312,13 @@ export function AuthView() {
           ) : (
           <div className="relative w-full max-w-md">
           <div
-            className="gate-card animate-fade-up p-5 [animation-delay:0.85s] sm:p-7"
+            className="gate-card animate-fade-up p-3.5 [animation-delay:0.85s] sm:p-6"
           >
             <Tabs
               value={tab}
               onValueChange={(value) => setTab(value === "register" ? "register" : "login")}
             >
-              <TabsList className="alq-inset h-11 w-full rounded-xl bg-zinc-950/80">
+              <TabsList className="alq-inset h-9 w-full rounded-xl bg-zinc-950/80 sm:h-11">
                 <TabsTrigger
                   value="login"
                   data-active={tab === "login"}
@@ -246,8 +335,8 @@ export function AuthView() {
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="login" className="mt-4 data-[state=active]:animate-view">
-                <form onSubmit={handleLogin} className="space-y-4">
+              <TabsContent value="login" className="mt-2.5 data-[state=active]:animate-view sm:mt-4">
+                <form onSubmit={handleLogin} className="space-y-2.5 sm:space-y-4">
                   <div>
                     <Label htmlFor="login-email">Email</Label>
                     <Input
@@ -263,18 +352,15 @@ export function AuthView() {
                   </div>
                   <div>
                     <Label htmlFor="login-password">Contraseña</Label>
-                    <Input
+                    <SecretInput
                       id="login-password"
-                      type="password"
-                      required
                       autoComplete="current-password"
                       placeholder="Tu contraseña"
-                      className={cn(INPUT_GOLD, "mt-2")}
                       value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
+                      onChange={setLoginPassword}
                     />
                   </div>
-                  <Button type="submit" className="btn-gold h-11 w-full font-semibold" disabled={loginLoading}>
+                  <Button type="submit" className="btn-gold h-10 w-full font-semibold sm:h-11" disabled={loginLoading}>
                     {loginLoading ? (
                       <Loader2 className="animate-spin" aria-hidden="true" />
                     ) : null}
@@ -283,8 +369,8 @@ export function AuthView() {
                 </form>
               </TabsContent>
 
-              <TabsContent value="register" className="mt-4 data-[state=active]:animate-view">
-                <form onSubmit={handleRegister} className="space-y-4">
+              <TabsContent value="register" className="mt-2.5 data-[state=active]:animate-view sm:mt-4">
+                <form onSubmit={handleRegister} className="space-y-2.5 sm:space-y-4">
                   <div>
                     <Label htmlFor="register-name">Nombre completo</Label>
                     <Input
@@ -316,16 +402,13 @@ export function AuthView() {
                       <Label htmlFor="register-password">Contraseña</Label>
                       <span className="text-xs text-zinc-500">Mínimo 6 caracteres</span>
                     </div>
-                    <Input
+                    <SecretInput
                       id="register-password"
-                      type="password"
-                      required
-                      minLength={6}
                       autoComplete="new-password"
                       placeholder="Crea una contraseña"
-                      className={cn(INPUT_GOLD, "mt-2")}
                       value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
+                      onChange={setRegPassword}
+                      minLength={6}
                     />
                   </div>
                   <div>
@@ -345,11 +428,11 @@ export function AuthView() {
                       value={regInvite}
                       onChange={(e) => setRegInvite(e.target.value.toUpperCase())}
                     />
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
+                    <p className="mt-1.5 hidden text-[11px] leading-relaxed text-zinc-500 [@media(min-height:720px)]:block">
                       El registro es exclusivo: tu código fue emitido por ALQEMIA para este mismo correo.
                     </p>
                   </div>
-                  <Button type="submit" className="btn-gold h-11 w-full font-semibold" disabled={regLoading}>
+                  <Button type="submit" className="btn-gold h-10 w-full font-semibold sm:h-11" disabled={regLoading}>
                     {regLoading ? (
                       <Loader2 className="animate-spin" aria-hidden="true" />
                     ) : null}
@@ -359,8 +442,8 @@ export function AuthView() {
               </TabsContent>
             </Tabs>
 
-            <div className="gold-hairline mt-6 opacity-50" aria-hidden="true" />
-            <p className="mt-4 text-center text-[11px] leading-relaxed text-zinc-500">
+            <div className="gold-hairline mt-4 opacity-50 sm:mt-6" aria-hidden="true" />
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-zinc-500 sm:mt-4">
               Al entrar aceptas las reglas del gremio.
               <br />© ALQEMIA · Marketing & Ecommerce
             </p>
@@ -382,7 +465,7 @@ export function AuthView() {
           {/* El idioma común se respira antes de cruzar la puerta */}
           {!education && (
             <div className="animate-fade-up flex w-full max-w-md flex-col items-center gap-1.5 text-center [animation-delay:1.1s] sm:max-w-2xl sm:flex-row sm:justify-center sm:gap-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-500">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-500 [@media(max-height:699px)]:hidden">
                 El idioma común
               </p>
               <span aria-hidden="true" className="hidden h-px w-8 bg-gradient-to-r from-transparent via-gold/40 to-transparent sm:block" />

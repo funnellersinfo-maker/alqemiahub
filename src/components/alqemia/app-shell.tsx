@@ -178,8 +178,9 @@ export function AppShell() {
   const isLive = liveStatus?.isLive === true
 
   const openTuerca = () => {
-    // El titular (rol ADMIN) entra directo; el resto necesita la clave
-    if (adminUnlocked || user?.role === "ADMIN") {
+    // La puerta del panel siempre pide la clave de acceso (4le2andr0),
+    // con ojito para verla. Desbloqueo en memoria por sesión.
+    if (adminUnlocked) {
       setPublicUserId(null)
       setView("admin")
     } else {
