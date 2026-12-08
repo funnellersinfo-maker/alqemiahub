@@ -700,6 +700,10 @@ function ContentTab() {
 // Vista principal
 // ============================================================
 
+/** Pestañas del panel: ancho natural + fuida según viewport (clamp). Nunca se solapan. */
+const ADMIN_TAB =
+  "flex-none whitespace-nowrap rounded-md px-2.5 py-1.5 text-[clamp(11px,2.9vw,13px)] font-medium transition-colors data-[state=active]:bg-zinc-800 data-[state=active]:text-gold-bright"
+
 export function AdminView() {
   const setView = useAppStore((s) => s.setView)
 
@@ -727,17 +731,40 @@ export function AdminView() {
       </div>
 
       <Tabs defaultValue="resumen" className="mt-4">
-        <TabsList className="max-w-full overflow-x-auto">
-          <TabsTrigger value="resumen">Resumen</TabsTrigger>
-          <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
-          <TabsTrigger value="invitaciones">Invitaciones</TabsTrigger>
-          <TabsTrigger value="contenido">Contenido</TabsTrigger>
-          <TabsTrigger value="envivo">En Vivo</TabsTrigger>
-          <TabsTrigger value="estudio">Estudio</TabsTrigger>
-          <TabsTrigger value="partners">Partners</TabsTrigger>
-          <TabsTrigger value="aliados">Aliados</TabsTrigger>
-          <TabsTrigger value="copilot">Copilot IA</TabsTrigger>
-          <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
+        {/* Tira de pestañas que se desplaza en horizontal: cada pestaña mide
+            su propio ancho (nunca comprimidas ni solapadas) y la tipografía se
+            adapta en tiempo real al ancho del dispositivo con clamp(). */}
+        <TabsList className="thin-scrollbar h-auto w-full justify-start gap-0.5 overflow-x-auto bg-zinc-900/70 p-1">
+          <TabsTrigger value="resumen" className={ADMIN_TAB}>
+            Resumen
+          </TabsTrigger>
+          <TabsTrigger value="usuarios" className={ADMIN_TAB}>
+            Usuarios
+          </TabsTrigger>
+          <TabsTrigger value="invitaciones" className={ADMIN_TAB}>
+            Invitaciones
+          </TabsTrigger>
+          <TabsTrigger value="contenido" className={ADMIN_TAB}>
+            Contenido
+          </TabsTrigger>
+          <TabsTrigger value="envivo" className={ADMIN_TAB}>
+            En Vivo
+          </TabsTrigger>
+          <TabsTrigger value="estudio" className={ADMIN_TAB}>
+            Estudio
+          </TabsTrigger>
+          <TabsTrigger value="partners" className={ADMIN_TAB}>
+            Partners
+          </TabsTrigger>
+          <TabsTrigger value="aliados" className={ADMIN_TAB}>
+            Aliados
+          </TabsTrigger>
+          <TabsTrigger value="copilot" className={ADMIN_TAB}>
+            Copilot IA
+          </TabsTrigger>
+          <TabsTrigger value="ajustes" className={ADMIN_TAB}>
+            Ajustes
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="resumen" className="mt-4">
           <ResumenTab />

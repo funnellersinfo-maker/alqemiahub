@@ -401,7 +401,7 @@ export function AppShell() {
               onClick={() => go(key)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-w-[12.5%] shrink-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[9px] font-medium transition-colors duration-200",
+                "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 font-medium transition-colors duration-200",
                 active ? "text-gold" : "text-zinc-500 hover:text-zinc-200"
               )}
             >
@@ -425,7 +425,22 @@ export function AppShell() {
                   />
                 )}
               </span>
-              {shortLabel}
+              {/* Modo inteligente en tiempo real: la tipografía escala con el
+                  ancho real del dispositivo (clamp vw). En pantallas estrechas
+                  (<480px) solo la pestaña ACTIVA rotula — las demás son iconos
+                  limpios que nunca se solapan (sr-only: siguen siendo
+                  anunciadas por lectores de pantalla) — y desde 480px
+                  todas rotulan con fuente fluida. */}
+              <span
+                className={cn(
+                  "whitespace-nowrap leading-none",
+                  active
+                    ? "text-[clamp(7.5px,2.4vw,10px)]"
+                    : "sr-only text-[clamp(8px,1.75vw,9px)] [@media(min-width:480px)]:not-sr-only"
+                )}
+              >
+                {shortLabel}
+              </span>
             </button>
           )
         })}
