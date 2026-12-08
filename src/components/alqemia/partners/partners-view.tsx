@@ -95,7 +95,7 @@ function ServiceCard({ service, onOpen }: { service: PartnerServiceDTO; onOpen: 
     <button
       type="button"
       onClick={onOpen}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 text-left transition-all hover:border-gold/40 hover:shadow-[0_0_28px_-10px_rgba(212,175,55,0.4)] focus-visible:border-gold/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+      className="group alq-card flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 text-left transition-all hover:border-gold/40 hover:shadow-[0_0_28px_-10px_rgba(212,175,55,0.4)] focus-visible:border-gold/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
       aria-label={`Ver ficha de ${service.title}`}
     >
       <div className="relative aspect-video w-full overflow-hidden bg-zinc-900">

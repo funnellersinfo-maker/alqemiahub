@@ -161,7 +161,7 @@ export function PostComposer() {
     "h-9 border-zinc-800 bg-zinc-950 text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 
   return (
-    <Card className="gap-0 rounded-2xl border-zinc-800 bg-zinc-950 p-4">
+    <Card className="alq-card gap-0 rounded-2xl border-zinc-800 bg-zinc-950 p-4">
       <form onSubmit={handleSubmit}>
         <div className="flex items-start gap-3">
           {meUser ? (

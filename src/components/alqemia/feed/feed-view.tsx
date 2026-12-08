@@ -17,7 +17,7 @@ function FeedSkeletons() {
   return (
     <div className="space-y-4" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <Card key={i} className="gap-0 rounded-2xl border-zinc-800 bg-zinc-950 p-4 sm:p-5">
+        <Card key={i} className="alq-card gap-0 rounded-2xl border-zinc-800 bg-zinc-950 p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
             <div className="flex-1 space-y-2 pt-1.5">

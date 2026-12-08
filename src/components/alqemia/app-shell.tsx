@@ -68,7 +68,7 @@ function Logo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black ring-1 ring-gold/30",
+        "logo-halo relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black ring-1 ring-gold/30",
         className ?? "h-9 w-9"
       )}
     >
@@ -198,7 +198,7 @@ export function AppShell() {
       <AlchemyBackground density={0.4} className="fixed inset-0 z-0" />
 
       {/* ============ SIDEBAR DESKTOP ============ */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-zinc-950 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/[0.05] bg-zinc-950 lg:flex">
         <div className="flex items-center gap-3 p-5">
           <Logo />
           <div className="min-w-0">
@@ -217,16 +217,16 @@ export function AppShell() {
                 onClick={() => go(key)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                   active
-                    ? "bg-zinc-800/80 text-white"
+                    ? "bg-gradient-to-r from-gold/[0.09] to-transparent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
                     : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
                 )}
               >
                 {active && (
-                  <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gold" aria-hidden />
+                  <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gold shadow-[0_0_10px_rgba(217,164,65,0.6)]" aria-hidden />
                 )}
-                <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                <Icon className={cn("h-5 w-5 shrink-0 transition-colors", active ? "text-gold" : "")} aria-hidden />
                 {label}
                 {key === "live" && isLive && <LiveNavDot />}
               </button>
@@ -299,7 +299,9 @@ export function AppShell() {
       </aside>
 
       {/* ============ HEADER MÓVIL ============ */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-zinc-800 bg-zinc-950/85 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.06] bg-zinc-950/85 px-4 backdrop-blur-xl lg:hidden">
+        {/* Hairline dorado bajo la barra */}
+        <span className="gold-hairline absolute inset-x-0 -bottom-px opacity-40" aria-hidden="true" />
         <div className="flex items-center gap-2.5">
           <Logo className="h-8 w-8" />
           <AlqemiaLetters text="ALQEMIA" strokeWidth={14} className="text-[13px]" shine />
@@ -360,9 +362,11 @@ export function AppShell() {
 
       {/* ============ TAB BAR MÓVIL (scrollable con 7 secciones) ============ */}
       <nav
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-zinc-800 bg-zinc-950/95 backdrop-blur-md [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-white/[0.06] bg-[#0a0a09]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_-14px_36px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
         aria-label="Navegación"
       >
+        {/* Hairline dorado sobre la barra */}
+        <span className="gold-hairline absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />
         {NAV.map(({ key, shortLabel, icon: Icon }) => {
           const active = view === key
           return (
@@ -372,8 +376,8 @@ export function AppShell() {
               onClick={() => go(key)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-w-[12.5%] shrink-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[9px] font-medium transition-colors",
-                active ? "text-gold" : "text-zinc-400 hover:text-zinc-200"
+                "relative flex min-w-[12.5%] shrink-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[9px] font-medium transition-colors duration-200",
+                active ? "text-gold" : "text-zinc-500 hover:text-zinc-200"
               )}
             >
               <span className="relative">

@@ -71,7 +71,7 @@ function ProductCard({ product, onOpen }: { product: ProductDTO; onOpen: () => v
     <button
       type="button"
       onClick={onOpen}
-      className="group overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 text-left transition-all hover:border-gold/40 hover:shadow-[0_0_28px_-10px_rgba(212,175,55,0.4)]"
+      className="group alq-card overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 text-left transition-all hover:border-gold/40 hover:shadow-[0_0_28px_-10px_rgba(212,175,55,0.4)]"
       aria-label={`Ver ${product.title}`}
     >
       <div className="relative aspect-video w-full overflow-hidden bg-zinc-900">

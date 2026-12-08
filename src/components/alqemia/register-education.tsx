@@ -90,7 +90,7 @@ export function RegisterEducation({
         <span className="text-xs text-zinc-500">
           {step < TOTAL_LESSONS ? `Lección ${step + 1} de ${TOTAL_LESSONS}` : "Códice completo"}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-[11px] font-bold text-gold-bright">
+        <span className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold-bright">
           <MapIcon className="h-3 w-3" aria-hidden="true" />
           El Códice
         </span>
@@ -102,7 +102,7 @@ export function RegisterEducation({
         {step === 0 && (
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_-10px_rgba(217,164,65,0.5)]">
                 <KeyRound className="h-5 w-5 text-gold" aria-hidden="true" />
               </span>
               <div>
@@ -132,7 +132,7 @@ export function RegisterEducation({
         {step === 1 && (
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_-10px_rgba(217,164,65,0.5)]">
                 <Zap className="h-5 w-5 fill-gold text-gold-deep" aria-hidden="true" />
               </span>
               <div>
@@ -170,7 +170,7 @@ export function RegisterEducation({
         {step === 2 && (
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_-10px_rgba(217,164,65,0.5)]">
                 <Crown className="h-5 w-5 text-gold" aria-hidden="true" />
               </span>
               <div>
@@ -228,7 +228,7 @@ export function RegisterEducation({
         {step === 3 && (
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 ring-1 ring-gold/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_-10px_rgba(217,164,65,0.5)]">
                 <MapIcon className="h-5 w-5 text-gold" aria-hidden="true" />
               </span>
               <div>

@@ -22,14 +22,18 @@ import {
 } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
+  Activity,
   CircleCheck,
   CircleX,
   FileText,
   Loader2,
   Paperclip,
+  Radar as RadarIcon,
   RotateCcw,
   Send,
   Sparkles,
+  TrendingDown,
+  TrendingUp,
   Video,
   X,
 } from "lucide-react"
@@ -68,6 +72,63 @@ const SUGGESTIONS = [
   "Publica el último servicio en borrador",
   "Crea un banner para las mentorías",
 ]
+
+// ---- Radar del Director (digest proactivo) ----
+type RadarAlert = { level: "info" | "warn" | "good"; text: string; action?: string }
+type RadarMetrics = {
+  usuarios: number
+  usuariosNuevos7d: number
+  activos7d: number
+  posts: number
+  serviciosPublicados: number
+  aliadosActivos: number
+  contratosFirmados: number
+  bannersActivos: number
+  ventasConfirmadas: number
+}
+type RadarData = { generatedAt: string; metrics: RadarMetrics; alerts: RadarAlert[] }
+
+/** Snapshot del primer acceso de cada día: permite mostrar deltas entre días. */
+const RADAR_SNAP_KEY = "alqemia-copilot-radar-snap"
+
+function readSnap(key: string): { date: string; metrics: Partial<RadarMetrics> } | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as { date: string; metrics: Partial<RadarMetrics> }) : null
+  } catch {
+    return null
+  }
+}
+
+/** Baseline de ayer (contra la que se calculan los deltas de hoy). */
+function loadPrevSnap() {
+  return readSnap(`${RADAR_SNAP_KEY}-prev`)
+}
+
+/** Registra el primer acceso del día; mueve el de hoy→prev al cambiar de día. */
+function recordDailySnap(metrics: RadarMetrics) {
+  try {
+    const date = new Date().toISOString().slice(0, 10)
+    const current = readSnap(RADAR_SNAP_KEY)
+    if (current?.date === date) return
+    if (current) localStorage.setItem(`${RADAR_SNAP_KEY}-prev`, JSON.stringify(current))
+    localStorage.setItem(RADAR_SNAP_KEY, JSON.stringify({ date, metrics }))
+  } catch {
+    // Sin localStorage: el radar vive solo en memoria
+  }
+}
+
+/** KPIs que muestra el radar (6 tarjetas) con su delta opcional. */
+function radarKpis(m: RadarMetrics, d: Partial<RadarMetrics>) {
+  return [
+    { label: "Miembros", value: m.usuarios, delta: d.usuarios, hint: "Miembros activos del hub" },
+    { label: "Activos 7d", value: m.activos7d, delta: d.activos7d, hint: "Miembros con actividad en los últimos 7 días" },
+    { label: "Muro", value: m.posts, delta: d.posts, hint: "Publicaciones totales del muro" },
+    { label: "Partners", value: m.serviciosPublicados, delta: d.serviciosPublicados, hint: "Servicios publicados en el catálogo Partners" },
+    { label: "Aliados", value: m.aliadosActivos, delta: d.aliadosActivos, hint: "Aliados activos en el portal" },
+    { label: "Contratos", value: m.contratosFirmados, delta: d.contratosFirmados, hint: "Contratos firmados con aliados" },
+  ]
+}
 
 /** Queries del panel que se refrescan tras ejecutar acciones. */
 const INVALIDATE_KEYS = [
@@ -310,6 +371,10 @@ export function CopilotPanel() {
   const [dragOver, setDragOver] = useState(false)
   // true cuando el historial de localStorage ya se cargó en memoria
   const [hydrated, setHydrated] = useState(false)
+  // Radar del Director: digest proactivo + deltas vs ayer
+  const [radar, setRadar] = useState<RadarData | null>(null)
+  const [radarLoading, setRadarLoading] = useState(true)
+  const [deltas, setDeltas] = useState<Partial<RadarMetrics>>({})
 
   const listRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -352,6 +417,34 @@ export function CopilotPanel() {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, loading])
+
+  // --- Radar del Director: cargar al montar ---
+  const loadRadar = useCallback(async () => {
+    setRadarLoading(true)
+    try {
+      const data = await adminFetch<RadarData>("/api/admin/copilot/radar")
+      setRadar(data)
+      const prev = loadPrevSnap()
+      if (prev) {
+        const d: Partial<RadarMetrics> = {}
+        for (const k of Object.keys(data.metrics) as (keyof RadarMetrics)[]) {
+          const pv = prev.metrics[k]
+          if (typeof pv === "number" && pv !== data.metrics[k]) {
+            d[k] = data.metrics[k] - pv
+          }
+        }
+        setDeltas(d)
+      }
+      recordDailySnap(data.metrics)
+    } catch {
+      setRadar(null)
+    } finally {
+      setRadarLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    void loadRadar()
+  }, [loadRadar])
 
   // --- Fase de carga: "Pensando" → "Ejecutando acciones" ---
   useEffect(() => {
@@ -467,6 +560,8 @@ export function CopilotPanel() {
           for (const key of INVALIDATE_KEYS) {
             void queryClient.invalidateQueries({ queryKey: key })
           }
+          // Una acción aplicada puede cambiar el estado del radar
+          void loadRadar()
         }
       } catch (e) {
         // El mensaje no se perdió: vuelve al campo de texto con sus adjuntos para reintentar
@@ -478,7 +573,7 @@ export function CopilotPanel() {
         setLoading(false)
       }
     },
-    [input, loading, messages, attachments, queryClient]
+    [input, loading, messages, attachments, queryClient, loadRadar]
   )
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -516,11 +611,11 @@ export function CopilotPanel() {
             <h2 className="flex items-center gap-2 text-base font-semibold tracking-wide text-zinc-50">
               Copilot ALQEMIA
               <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest text-gold-bright">
-                Ejecutor
+                Consejero & Ejecutor
               </span>
             </h2>
             <p className="text-xs text-zinc-500">
-              Pide cualquier cambio en lenguaje natural — lo ejecuta al instante en tu plataforma.
+              Te trackea la plataforma, te sugiere próximos pasos y ejecuta cualquier cambio — incluso en Partners.
             </p>
           </div>
         </div>
@@ -556,28 +651,128 @@ export function CopilotPanel() {
         className={cn("thin-scrollbar max-h-[60vh] flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5", empty ? "min-h-[280px]" : "min-h-[240px]")}
       >
         {empty ? (
-          <div className="flex h-full min-h-[248px] flex-col items-center justify-center gap-5 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold/10 ring-1 ring-gold/30">
-              <Sparkles className="h-6 w-6 text-gold-bright" aria-hidden />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-zinc-300">Pídeme cualquier cosa en lenguaje natural</p>
-              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zinc-500">
-                Creo servicios, contratos y banners; publico, bloqueo, busco en la web y ajusto la plataforma.
-                Después te reporto exactamente lo que hice.
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void send(s)}
-                  className="rounded-full border border-gold/20 bg-zinc-900/60 px-3.5 py-2 text-xs text-zinc-300 transition-colors hover:border-gold/50 hover:bg-gold/10 hover:text-gold-bright"
-                >
-                  {s}
-                </button>
-              ))}
+          <div className="flex h-full min-h-[248px] flex-col gap-5">
+            {/* ------- Radar del Director: digest proactivo ------- */}
+            <section aria-label="Radar del Director" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-gold/90">
+                  <RadarIcon className="h-3.5 w-3.5" aria-hidden />
+                  Radar del Director
+                </h3>
+                <div className="flex items-center gap-2">
+                  {radar && (
+                    <span className="text-[10px] text-zinc-600">
+                      {new Date(radar.generatedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void loadRadar()}
+                    disabled={radarLoading}
+                    aria-label="Actualizar radar"
+                    className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800/60 hover:text-gold-bright disabled:opacity-40"
+                  >
+                    <RotateCcw className={cn("h-3.5 w-3.5", radarLoading && "animate-spin")} aria-hidden />
+                  </button>
+                </div>
+              </div>
+
+              {radarLoading && !radar ? (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-hidden>
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="h-[52px] animate-pulse rounded-xl border border-zinc-800/80 bg-zinc-900/50" />
+                  ))}
+                </div>
+              ) : radar ? (
+                <>
+                  {/* KPIs con delta vs ayer */}
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                    {radarKpis(radar.metrics, deltas).map((k) => (
+                      <div
+                        key={k.label}
+                        className="rounded-xl border border-white/[0.06] bg-zinc-900/60 px-2.5 py-2"
+                        title={k.hint}
+                      >
+                        <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">{k.label}</p>
+                        <p className="mt-0.5 flex items-baseline gap-1 text-lg font-semibold leading-none text-zinc-100">
+                          {k.value}
+                          {k.delta !== undefined && k.delta !== 0 && (
+                            <span
+                              className={cn(
+                                "flex items-center gap-0.5 text-[10px] font-semibold",
+                                k.delta > 0 ? "text-emerald-400" : "text-red-400"
+                              )}
+                            >
+                              {k.delta > 0 ? (
+                                <TrendingUp className="h-2.5 w-2.5" aria-hidden />
+                              ) : (
+                                <TrendingDown className="h-2.5 w-2.5" aria-hidden />
+                              )}
+                              {k.delta > 0 ? "+" : ""}
+                              {k.delta}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Alertas y recomendaciones accionables */}
+                  <div className="space-y-1.5">
+                    {radar.alerts.map((a, i) => (
+                      <div
+                        key={`${a.level}-${i}`}
+                        className={cn(
+                          "flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5",
+                          a.level === "warn" && "border-amber-500/25 bg-amber-500/[0.06]",
+                          a.level === "good" && "border-emerald-500/20 bg-emerald-500/[0.05]",
+                          a.level === "info" && "border-gold/20 bg-gold/[0.05]"
+                        )}
+                      >
+                        <p className="min-w-0 flex-1 text-xs leading-relaxed text-zinc-200">{a.text}</p>
+                        {a.action && (
+                          <button
+                            type="button"
+                            onClick={() => void send(a.action as string)}
+                            disabled={loading}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold text-gold-bright transition-colors hover:bg-gold/20 disabled:opacity-40"
+                          >
+                            <Sparkles className="h-3 w-3" aria-hidden />
+                            Atajar
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="flex items-center gap-2 text-xs text-zinc-500">
+                  <Activity className="h-3.5 w-3.5" aria-hidden />
+                  El radar no está disponible en este momento.
+                </p>
+              )}
+            </section>
+
+            <div className="flex flex-col items-center gap-4 text-center">
+              <div>
+                <p className="text-sm font-medium text-zinc-300">O pídeme cualquier cosa en lenguaje natural</p>
+                <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zinc-500">
+                  Creo servicios, contratos y banners; publico, bloqueo, busco en la web y ajusto la plataforma.
+                  Después te reporto exactamente lo que hice.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => void send(s)}
+                    className="rounded-full border border-gold/20 bg-zinc-900/60 px-3.5 py-2 text-xs text-zinc-300 transition-colors hover:border-gold/50 hover:bg-gold/10 hover:text-gold-bright"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (

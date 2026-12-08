@@ -297,6 +297,33 @@ async function listarAliados(): Promise<ToolResult> {
   return ok(`${aliados.length} aliados registrados.`, { aliados: data })
 }
 
+async function listarContratos(): Promise<ToolResult> {
+  const contratos = await db.contract.findMany({
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      amount: true,
+      currency: true,
+      commissionPct: true,
+      createdAt: true,
+      aliado: { select: { name: true, phone: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 40,
+  })
+  const data = contratos.map((c) => ({
+    id: c.id,
+    titulo: c.title,
+    aliado: c.aliado.name,
+    telefono: c.aliado.phone,
+    estado: c.status,
+    monto: `${c.amount} ${c.currency}`,
+    comision: `${c.commissionPct}%`,
+  }))
+  return ok(`${contratos.length} contratos en el sistema.`, { contratos: data })
+}
+
 async function setAliadoStatus(
   params: Record<string, unknown>,
   status: "BLOCKED" | "ACTIVE"
@@ -559,6 +586,10 @@ const COPILOT_TOOLS: { name: string; doc: string }[] = [
     doc: "Desbloquea a un aliado (vuelve a ACTIVE). Parámetros: {phone? o name}.",
   },
   {
+    name: "listar_contratos",
+    doc: "Lista TODOS los contratos con aliados (id, título, aliado, estado, monto y comisión). Parámetros: {} (ninguno).",
+  },
+  {
     name: "crear_contrato",
     doc:
       "Crea un contrato en borrador entre ALQEMIA y un aliado. Parámetros: " +
@@ -623,6 +654,8 @@ export async function executeTool(name: string, params: Record<string, unknown>)
         return await setAliadoStatus(p, "ACTIVE")
       case "desbloquear_aliado":
         return await setAliadoStatus(p, "ACTIVE")
+      case "listar_contratos":
+        return await listarContratos()
       case "crear_contrato":
         return await crearContrato(p)
       case "crear_banner":

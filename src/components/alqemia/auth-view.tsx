@@ -49,7 +49,7 @@ const MARQUEE_ITEMS = [
 ]
 
 const INPUT_GOLD =
-  "h-11 border-zinc-800 bg-zinc-950/70 transition-all focus-visible:border-gold/50 focus-visible:ring-gold/25 focus-visible:shadow-[0_0_20px_-6px_rgba(217,164,65,0.45)]"
+  "h-11 border-white/[0.08] bg-zinc-950/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-all hover:border-white/[0.14] focus-visible:border-gold/50 focus-visible:ring-gold/25 focus-visible:shadow-[0_0_20px_-6px_rgba(217,164,65,0.45)]"
 
 export function AuthView() {
   const [tab, setTab] = useState<"login" | "register">("login")
@@ -155,6 +155,8 @@ export function AuthView() {
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[#050505]">
       {/* Fondo vivo: auroras + polvo de oro + retícula */}
       <AlchemyBackground density={1.15} />
+      {/* Grano fino de película sobre toda la escena */}
+      <div className="alq-noise" aria-hidden="true" />
 
       {/* ============ ESCENA ============ */}
       <main className="relative z-10 flex flex-1 flex-col items-center px-4 pb-12 pt-10 sm:pt-14">
@@ -185,7 +187,7 @@ export function AuthView() {
           </div>
 
           {/* Wordmark cinético + promesa */}
-          <div className="animate-fade-up text-center [animation-delay:0.75s]">
+          <div className="animate-fade-up text-center [animation-delay:0.6s]">
             <KineticWordmark className={education ? "text-lg sm:text-xl" : "text-2xl sm:text-3xl"} />
             <p
               className={cn(
@@ -196,6 +198,17 @@ export function AuthView() {
               Donde el marketing se{" "}
               <span className="gold-text font-semibold">transmuta</span> en ventas
             </p>
+            {/* Línea de marca: el método del gremio, en dorado susurrado */}
+            {!education && (
+              <div className="mt-4 flex items-center justify-center gap-3" aria-hidden="true">
+                <span className="h-px w-10 bg-gradient-to-r from-transparent to-gold/40 sm:w-14" />
+                <p className="text-[10px] font-medium uppercase tracking-[0.32em] text-zinc-500 sm:text-[11px]">
+                  Aprende · Implementa · Conecta ·{" "}
+                  <span className="text-gold/90">Crece</span>
+                </p>
+                <span className="h-px w-10 bg-gradient-to-l from-transparent to-gold/40 sm:w-14" />
+              </div>
+            )}
           </div>
 
           {/* ============ LA PUERTA ============ */}
@@ -209,17 +222,25 @@ export function AuthView() {
           ) : (
           <div className="relative w-full max-w-md">
           <div
-            className="gate-card animate-fade-up p-5 [animation-delay:0.9s] sm:p-7"
+            className="gate-card animate-fade-up p-5 [animation-delay:0.85s] sm:p-7"
           >
             <Tabs
               value={tab}
               onValueChange={(value) => setTab(value === "register" ? "register" : "login")}
             >
-              <TabsList className="grid h-11 w-full grid-cols-2 bg-zinc-950/80">
-                <TabsTrigger value="login" className="data-[state=active]:text-gold-bright">
+              <TabsList className="alq-inset h-11 w-full rounded-xl bg-zinc-950/80">
+                <TabsTrigger
+                  value="login"
+                  data-active={tab === "login"}
+                  className="nav-underline rounded-lg text-zinc-400 transition-all hover:text-zinc-200 data-[state=active]:bg-gold/[0.07] data-[state=active]:text-gold-bright"
+                >
                   Ingresar
                 </TabsTrigger>
-                <TabsTrigger value="register" className="data-[state=active]:text-gold-bright">
+                <TabsTrigger
+                  value="register"
+                  data-active={tab === "register"}
+                  className="nav-underline rounded-lg text-zinc-400 transition-all hover:text-zinc-200 data-[state=active]:bg-gold/[0.07] data-[state=active]:text-gold-bright"
+                >
                   Crear cuenta
                 </TabsTrigger>
               </TabsList>
@@ -337,7 +358,8 @@ export function AuthView() {
               </TabsContent>
             </Tabs>
 
-            <p className="mt-5 text-center text-[11px] leading-relaxed text-zinc-500">
+            <div className="gold-hairline mt-6 opacity-50" aria-hidden="true" />
+            <p className="mt-4 text-center text-[11px] leading-relaxed text-zinc-500">
               Al entrar aceptas las reglas del gremio.
               <br />© ALQEMIA · Marketing & Ecommerce
             </p>
