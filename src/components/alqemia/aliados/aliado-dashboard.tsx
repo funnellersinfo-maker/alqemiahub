@@ -36,6 +36,7 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { ManifestoEssence } from "@/components/alqemia/manifesto/manifesto-view"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Collapsible,
@@ -927,6 +928,9 @@ export function AliadoDashboard({ aliado }: { aliado: AliadoDTO }) {
           </div>
         </section>
       )}
+
+      {/* ============ 1.5 MANIFIESTO — el idioma común ============ */}
+      <ManifestoEssence />
 
       {/* ============ 2. SALUDO + NIVEL DE COMISIÓN ============ */}
       <section aria-label="Resumen de tu cuenta" className="grid gap-4 lg:grid-cols-[1fr_340px]">

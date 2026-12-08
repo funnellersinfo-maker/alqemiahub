@@ -18,6 +18,7 @@ import {
   Code2,
   Store,
   Handshake,
+  ScrollText,
   Wrench,
   Sparkles,
   User,
@@ -40,6 +41,7 @@ import { ClassroomView } from "@/components/alqemia/classroom/classroom-view"
 import { CodesView } from "@/components/alqemia/codes/codes-view"
 import { MarketplaceView } from "@/components/alqemia/marketplace/marketplace-view"
 import { PartnersView } from "@/components/alqemia/partners/partners-view"
+import { ManifestoView } from "@/components/alqemia/manifesto/manifesto-view"
 import { AiChatView } from "@/components/alqemia/ai/ai-chat-view"
 import { ToolsView } from "@/components/alqemia/tools/tools-view"
 import { ProfileView } from "@/components/alqemia/profile/profile-view"
@@ -49,7 +51,7 @@ import { TourOverlay } from "@/components/alqemia/tour/tour-overlay"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 
-type NavKey = "feed" | "live" | "classroom" | "codes" | "market" | "partners" | "tools" | "ai" | "profile"
+type NavKey = "feed" | "live" | "classroom" | "codes" | "market" | "partners" | "manifesto" | "tools" | "ai" | "profile"
 
 const NAV: { key: NavKey; label: string; shortLabel: string; icon: typeof Home }[] = [
   { key: "feed", label: "Muro", shortLabel: "Muro", icon: Home },
@@ -58,6 +60,7 @@ const NAV: { key: NavKey; label: string; shortLabel: string; icon: typeof Home }
   { key: "codes", label: "Códigos", shortLabel: "Códigos", icon: Code2 },
   { key: "market", label: "Marketplace", shortLabel: "Mercado", icon: Store },
   { key: "partners", label: "Partners", shortLabel: "Partners", icon: Handshake },
+  { key: "manifesto", label: "Manifiesto", shortLabel: "Manifiesto", icon: ScrollText },
   { key: "tools", label: "Herramientas", shortLabel: "Tools", icon: Wrench },
   { key: "ai", label: "El Oráculo (IA)", shortLabel: "IA", icon: Sparkles },
   { key: "profile", label: "Perfil", shortLabel: "Perfil", icon: User },
@@ -347,6 +350,7 @@ export function AppShell() {
             {view === "codes" && <CodesView />}
             {view === "market" && <MarketplaceView />}
             {view === "partners" && <PartnersView />}
+            {view === "manifesto" && <ManifestoView />}
             {view === "tools" && <ToolsView />}
             {view === "ai" && <AiChatView />}
             {view === "profile" && (

@@ -24,6 +24,7 @@ import { GoldenPortal } from "@/components/alqemia/fx/golden-portal"
 import { KineticWordmark } from "@/components/alqemia/fx/kinetic-wordmark"
 import { Marquee } from "@/components/alqemia/fx/marquee"
 import { RegisterEducation } from "@/components/alqemia/register-education"
+import { BRAND_PROMISE } from "@/lib/brand"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -375,6 +376,23 @@ export function AuthView() {
               <Marquee items={MARQUEE_ITEMS} />
             </div>
           </div>
+          )}
+
+          {/* ============ MANIFIESTO SUSURRADO ============ */}
+          {/* El idioma común se respira antes de cruzar la puerta */}
+          {!education && (
+            <div className="animate-fade-up flex w-full max-w-md flex-col items-center gap-1.5 text-center [animation-delay:1.1s] sm:max-w-2xl sm:flex-row sm:justify-center sm:gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-500">
+                El idioma común
+              </p>
+              <span aria-hidden="true" className="hidden h-px w-8 bg-gradient-to-r from-transparent via-gold/40 to-transparent sm:block" />
+              <p className="text-xs leading-relaxed text-zinc-400">
+                {BRAND_PROMISE.split(". ")[0]}.{" "}
+                <span className="font-semibold text-gold/90">
+                  {BRAND_PROMISE.split(". ")[1]}
+                </span>
+              </p>
+            </div>
           )}
         </div>
       </main>

@@ -13,6 +13,7 @@ export type AppView =
   | "codes"
   | "market"
   | "partners"
+  | "manifesto"
   | "tools"
   | "ai"
   | "profile"
