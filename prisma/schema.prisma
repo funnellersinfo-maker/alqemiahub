@@ -47,8 +47,53 @@ model User {
   chatMessages ChatMessage[]
   conversations Conversation[]
   codes        CodeSnippet[]
+  dmMessages   DmMessage[]
+  dmMemberOf   DmParticipant[]
 
   @@index([xp])
+}
+
+// ============================================================
+// MENSAJERÍA INTERNA DEL GREMIO (ALQEMIA Messenger) — DMs entre
+// miembros + línea de Soporte con el titular. Historial eterno
+// persistido en la nube (store-and-forward: si el destinatario no
+// está conectado, los mensajes lo esperan aquí).
+// ============================================================
+model DmConversation {
+  id            String    @id @default(cuid())
+  isSupport     Boolean   @default(false) // true → hilo usuario ↔ soporte (titular)
+  createdAt     DateTime  @default(now())
+  lastMessageAt DateTime? // marca para ordenar la bandeja
+  participants  DmParticipant[]
+  messages      DmMessage[]
+
+  @@index([isSupport, lastMessageAt])
+}
+
+model DmParticipant {
+  id             String    @id @default(cuid())
+  conversationId String
+  userId         String
+  lastReadAt     DateTime  @default(now()) // para "no leído" y "visto"
+  conversation   DmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model DmMessage {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  kind           String    @default("text") // "text" (con tokens [a:xxx]) | "sticker"
+  body           String // texto plano o id del sticker (catálogo estático)
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime? // borrado suave → "Mensaje eliminado"
+  conversation   DmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
 
 // ============================================================

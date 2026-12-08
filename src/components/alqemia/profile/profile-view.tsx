@@ -39,6 +39,7 @@ import type { LucideIcon } from "lucide-react"
 
 import { useMe } from "@/hooks/use-me"
 import { useAppStore } from "@/lib/store"
+import { openChatWithUser } from "@/lib/chat-store"
 import { ACHIEVEMENTS } from "@/lib/levels"
 import { completionChecklist, isVerifiedUser, profileCompletion } from "@/lib/profile"
 import { timeAgo } from "@/lib/time"
@@ -550,10 +551,23 @@ export function ProfileView({
                 </Button>
               </>
             ) : (
-              <Button variant="outline" size="sm" onClick={handleBack}>
-                <ArrowLeft aria-hidden />
-                Volver
-              </Button>
+              <>
+                {/* Mensajería: abrir chat directo con este miembro */}
+                {meUser && meUser.id !== identity.id ? (
+                  <Button
+                    size="sm"
+                    onClick={() => openChatWithUser(identity.id)}
+                    className="bg-gradient-to-b from-gold-bright to-gold-deep text-zinc-950 hover:opacity-90"
+                  >
+                    <MessageCircle aria-hidden />
+                    Enviar mensaje
+                  </Button>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={handleBack}>
+                  <ArrowLeft aria-hidden />
+                  Volver
+                </Button>
+              </>
             )}
           </div>
 

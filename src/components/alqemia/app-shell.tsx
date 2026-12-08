@@ -48,6 +48,7 @@ import { ToolsView } from "@/components/alqemia/tools/tools-view"
 import { ProfileView } from "@/components/alqemia/profile/profile-view"
 import { AdminView } from "@/components/alqemia/admin/admin-view"
 import { AdminGate } from "@/components/alqemia/admin/admin-gate"
+import { Messenger } from "@/components/alqemia/messenger/messenger"
 import { TourOverlay } from "@/components/alqemia/tour/tour-overlay"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
@@ -531,6 +532,9 @@ export function AppShell() {
 
       {/* Modal de la clave del admin */}
       <AdminGate />
+
+      {/* Mensajería interna del gremio (botón flotante + ventana Messenger) */}
+      {user && <Messenger />}
 
       {/* El Mapa del Gremio: tour obligatorio la primera vez que se abre el Hub */}
       {user && user.tourCompletedAt === null && <TourOverlay userName={user.name} />}

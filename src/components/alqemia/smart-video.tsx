@@ -41,9 +41,9 @@ function OfflineVaultBar({
     return (
       <div className="mt-2 rounded-xl border border-gold/25 bg-gold/5 p-2.5" role="status" aria-label="Descargando vídeo para ver sin conexión">
         <div className="flex items-center justify-between gap-3 text-[11px]">
-          <span className="flex min-w-0 items-center gap-1.5 text-zinc-300">
-            <Loader2 className="h-3 w-3 shrink-0 animate-spin text-gold" aria-hidden />
-            <span className="truncate">Descargando para ver sin internet…</span>
+          <span className="flex min-w-0 items-start gap-1.5 text-zinc-300">
+            <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-gold" aria-hidden />
+            <span className="min-w-0 leading-snug">Descargando para ver sin internet…</span>
           </span>
           <span className="shrink-0 font-semibold tabular-nums text-gold-bright">
             {vault.progress > 0 ? `${vault.progress}%` : formatBytes(vault.bytes)}
@@ -65,9 +65,9 @@ function OfflineVaultBar({
   if (vault.state === "ready") {
     return (
       <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2">
-        <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-emerald-300">
-          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="truncate">Disponible sin conexión — se reproduce al instante</span>
+        <span className="flex min-w-0 items-start gap-1.5 text-[11px] font-medium leading-snug text-emerald-300">
+          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0">Disponible sin conexión — se reproduce al instante</span>
         </span>
         <button
           type="button"

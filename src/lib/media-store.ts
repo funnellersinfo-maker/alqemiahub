@@ -112,16 +112,19 @@ async function localMediaPath(key: string): Promise<string> {
   return join(process.cwd(), ".data", "media", ...key.split("/"))
 }
 
-/** Parsea una cabecera Range de bytes. null = sin rango, "invalid" = 416. */
+/** Parsea una cabecera Range de bytes. null = sin rango, "invalid" = 416.
+ *  `open` = rango abierto ("bytes=0-", sin límite final): el servidor lo
+ *  acota a trozos (OPEN_STREAM_CHUNK) para una reproducción fluida. */
 function parseRangeHeader(
   header: string | null,
   size: number
-): { start: number; end: number } | null | "invalid" {
+): { start: number; end: number; open: boolean } | null | "invalid" {
   if (!header) return null
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
   if (!m || (m[1] === "" && m[2] === "")) return "invalid"
   let start: number
   let end: number
+  let open = false
   if (m[1] === "") {
     const suffix = Number(m[2])
     if (!Number.isFinite(suffix) || suffix <= 0) return "invalid"
@@ -130,10 +133,15 @@ function parseRangeHeader(
   } else {
     start = Number(m[1])
     if (!Number.isFinite(start) || start < 0) return "invalid"
-    end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1)
+    if (m[2] === "") {
+      end = size - 1
+      open = true
+    } else {
+      end = Math.min(Number(m[2]), size - 1)
+    }
   }
   if (start > end || start >= size) return "invalid"
-  return { start, end }
+  return { start, end, open }
 }
 
 function contentTypeForKey(key: string): string {
@@ -222,6 +230,18 @@ export async function putMedia(
 }
 
 /**
+ * TROZO DE ARROYO ABIERTO: cuando el reproductor pide "bytes=0-"
+ * (todo desde el inicio), servimos solo el primer trozo (~3 MB) como 206.
+ * ANTES: el archivo ENTERO viajaba en una única respuesta gigante y lenta
+ * → el vídeo se congelaba y se veía pixelado mientras bufereaba.
+ * AHORA: el reproductor recibe trozos rápidos y va pidiendo más con
+ * Range a medida que avanza → arranque inmediato y reproducción fluida.
+ * Los Range explícitos (seeks) se respetan al byte. Las descargas completas
+ * (sin Range, bóveda offline) siguen recibiendo el 200 entero.
+ */
+const OPEN_STREAM_CHUNK = 3 * 1024 * 1024
+
+/**
  * Responde un medio con soporte de Range (200 / 206 / 404 / 416).
  * La respuesta se transmite en streaming (nunca se buferea entera).
  */
@@ -260,7 +280,12 @@ export async function getMediaResponse(key: string, rangeHeader: string | null):
   }
 
   const start = range ? range.start : 0
-  const end = range ? range.end : size - 1
+  // Rango ABIERTO ("bytes=0-") → trozo acotado (reproducción fluida);
+  // rango explícito → exacto al byte; sin rango → archivo completo.
+  let end = range ? range.end : size - 1
+  if (range && range.open) {
+    end = Math.min(end, start + OPEN_STREAM_CHUNK - 1)
+  }
   const headers: Record<string, string> = {
     "content-type": contentTypeForKey(key),
     "accept-ranges": "bytes",

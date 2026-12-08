@@ -1,5 +1,5 @@
 // ============================================================
-// ALQEMIA MEDIA v2.1 — Worker de medios sobre el DO + CDN de borde
+// ALQEMIA MEDIA v2.2 — Worker de medios sobre el DO + CDN de borde
 // ------------------------------------------------------------
 // ARQUITECTURA DEFINITIVA (sin depender de servicios de pago):
 //   · ANTES: cada reproducción atravesaba el Durable Object único
@@ -18,6 +18,9 @@
 //        el DO → sin límite de 100 MB por petición → hasta 1,5 GB.
 //     4) BÚVEDA OFFLINE (Service Worker) en los miembros que
 //        descargan: reproducción local sin internet.
+//   · STREAMING FLUIDO: los rangos abiertos del reproductor
+//     ("bytes=0-") se acotan a trozos de ~3 MB → el vídeo arranca
+//     al instante y nunca se congela bufereando el archivo entero.
 //   · Las búsquedas (seek) leen SOLO los trozos pedidos del DO
 //     (lecturas puntuales de 1 MiB → rápidas).
 //
@@ -115,30 +118,6 @@ function isAdmin(req: Request, env: Env): boolean {
     diff |= expected.charCodeAt(i) ^ given.charCodeAt(i)
   }
   return diff === 0
-}
-
-/** Parsea una cabecera Range de bytes → {start,end} | null | "invalid". */
-function parseRange(
-  header: string | null,
-  size: number
-): { start: number; end: number } | null | "invalid" {
-  if (!header) return null
-  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
-  if (!m || (m[1] === "" && m[2] === "")) return "invalid"
-  let start: number
-  let end: number
-  if (m[1] === "") {
-    const suffix = Number(m[2])
-    if (!Number.isFinite(suffix) || suffix <= 0) return "invalid"
-    start = Math.max(0, size - suffix)
-    end = size - 1
-  } else {
-    start = Number(m[1])
-    if (!Number.isFinite(start) || start < 0) return "invalid"
-    end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1)
-  }
-  if (start > end || start >= size) return "invalid"
-  return { start, end }
 }
 
 type FixedLengthPair = {
@@ -247,6 +226,14 @@ async function warmEdgeCache(env: Env, key: string): Promise<void> {
 
 // ---------- Reproducción ----------
 
+/** Trozo servido cuando el reproductor pide un rango ABIERTO ("bytes=0-"):
+ *  ~3 MB por respuesta. Antes el archivo ENTERO viajaba en una única
+ *  respuesta gigante y lenta (DO) → el vídeo se congelaba y se veía
+ *  pixelado mientras bufereaba. Ahora cada trozo llega rápido y el
+ *  reproductor sigue pidiendo rangos a medida que avanza → arranque
+ *  inmediato y reproducción fluida (seeks exactos intactos). */
+const OPEN_STREAM_CHUNK = 3 * 1024 * 1024
+
 async function serveMedia(
   env: Env,
   ctx: ExecutionContext | null,
@@ -262,17 +249,10 @@ async function serveMedia(
     return relayToDO(env, key, null, "HEAD")
   }
 
-  const range = rangeHeader ? parseRange(rangeHeader, Number.MAX_SAFE_INTEGER) : null
-  const openFromZero =
-    range !== null &&
-    range !== "invalid" &&
-    (range as { start: number }).start === 0 &&
-    rangeHeader?.trim() === "bytes=0-"
-
-  // ---- Carga completa (sin Range o "bytes=0-") → CACHÉ DE BORDE ----
-  // El reproductor recibe el archivo entero desde la CDN del colo:
-  // velocidad de borde, HD fluido, sin rotación de firma.
-  if (!rangeHeader || openFromZero) {
+  // ---- Descarga COMPLETA (sin Range) → CACHÉ DE BORDE ----
+  // La bóveda offline y las descargas reciben el 200 entero,
+  // inmutable, servido desde la CDN del colo.
+  if (!rangeHeader) {
     const hit = await cache.match(cacheReq)
     if (hit) return hit
     // Tamaño real primero (para decidir si es cacheable)
@@ -283,9 +263,7 @@ async function serveMedia(
     if (!full.ok || !full.body) return json(404, { ok: false, error: "not-found" })
     const out = cacheableCopy(full, size)
     if (ctx && size > 0 && size <= MAX_CACHEABLE_BYTES) {
-      // Guardar una copia en la caché del borde para las próximas cargas.
-      // El recheck descarta el caso en que el medio fue borrado mientras
-      // la lectura estaba en vuelo.
+      // Guardar una copia en la caché del borde para las próximas descargas.
       ctx.waitUntil(
         (async () => {
           try {
@@ -304,16 +282,31 @@ async function serveMedia(
     return out
   }
 
-  // ---- Seek / rango acotado → lectura puntual del DO (rápida:
-  // solo los trozos pedidos) + calentar la caché en segundo plano ----
+  // ---- Rango ABIERTO del reproductor ("bytes=N-") → TROZO ACOTADO ----
+  const openHeader = rangeHeader.trim()
+  if (/^bytes=\d+-$/.test(openHeader)) {
+    const start = Number(openHeader.slice(6, -1))
+    const head = await relayToDO(env, key, null, "HEAD")
+    if (!head.ok) return head
+    const size = Number(head.headers.get("content-length") ?? "0")
+    if (Number.isFinite(size) && size > 0) {
+      const end = Math.min(size - 1, start + OPEN_STREAM_CHUNK - 1)
+      const res = await relayToDO(env, key, `bytes=${start}-${end}`)
+      if (res.status !== 404 && ctx) {
+        ctx.waitUntil(warmEdgeCache(env, key).catch(() => {}))
+      }
+      return res
+    }
+  }
+
+  // ---- Seek / rango explícito o sufijo → lectura puntual del DO
+  // (rápida: solo los trozos pedidos) + calentar la caché en segundo plano ----
   const res = await relayToDO(env, key, rangeHeader)
   if (res.status !== 404 && ctx) {
     ctx.waitUntil(warmEdgeCache(env, key).catch(() => {}))
   }
   return res
 }
-
-// ---------- Subida por trozos (DO append) ----------
 
 async function handleUploadBegin(req: Request, env: Env): Promise<Response> {
   if (!isAdmin(req, env)) return json(401, { ok: false, error: "not-authorized" })

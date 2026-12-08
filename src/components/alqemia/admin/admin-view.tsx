@@ -62,6 +62,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { EmptyState } from "@/components/alqemia/empty-state"
 import { UserAvatar } from "@/components/alqemia/avatar"
+import { SupportInbox } from "@/components/alqemia/admin/support-inbox"
 import { InvitesManager } from "@/components/alqemia/admin/invites-manager"
 import { LiveManager } from "@/components/alqemia/admin/live-manager"
 import { StudioManager } from "@/components/alqemia/admin/studio-manager"
@@ -741,6 +742,9 @@ export function AdminView() {
           <TabsTrigger value="usuarios" className={ADMIN_TAB}>
             Usuarios
           </TabsTrigger>
+          <TabsTrigger value="soporte" className={ADMIN_TAB}>
+            Soporte
+          </TabsTrigger>
           <TabsTrigger value="invitaciones" className={ADMIN_TAB}>
             Invitaciones
           </TabsTrigger>
@@ -771,6 +775,9 @@ export function AdminView() {
         </TabsContent>
         <TabsContent value="usuarios" className="mt-4">
           <UsersTab />
+        </TabsContent>
+        <TabsContent value="soporte" className="mt-4">
+          <SupportInbox />
         </TabsContent>
         <TabsContent value="invitaciones" className="mt-4">
           <InvitesManager />

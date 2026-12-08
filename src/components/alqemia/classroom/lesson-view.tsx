@@ -122,21 +122,24 @@ export function LessonView({
       <div className="mt-2 flex items-center gap-1.5 text-xs text-zinc-400">
         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>
-          {lesson.durationMin} min · Lección {lesson.order} de {lessons.length}
+          {lesson.durationMin} min · Lección {index + 1} de {lessons.length}
         </span>
       </div>
 
-      <Card className="mt-4 flex-row items-center justify-between gap-3 rounded-2xl p-4">
+      {/* Recompensa + completar: en móvil se apilan (el texto SIEMPRE
+          tiene todo el ancho para envolver sin partir palabras a la
+          fuerza); en sm+ vuelve la fila clásica. */}
+      <Card className="mt-4 flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         {lesson.completed ? (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden />
             <span className="text-sm font-medium text-emerald-700">Lección completada</span>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Zap className="h-5 w-5 shrink-0 text-gold-deep" aria-hidden />
-            <span className="text-sm text-zinc-300">
-              Completa esta lección y gana +25 XP
+            <span className="min-w-0 text-pretty text-sm leading-snug text-zinc-300 [overflow-wrap:anywhere]">
+              Completa esta lección y gana <span className="font-semibold text-gold-bright">+25 XP</span>
             </span>
           </div>
         )}
@@ -145,7 +148,7 @@ export function LessonView({
             variant="outline"
             size="sm"
             disabled
-            className="shrink-0 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+            className="w-full shrink-0 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 sm:w-auto"
           >
             <Check className="h-4 w-4" aria-hidden />
             Completada
@@ -155,14 +158,14 @@ export function LessonView({
             size="sm"
             onClick={markComplete}
             disabled={completing}
-            className="shrink-0"
+            className="w-full shrink-0 sm:w-auto"
           >
             {completing ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
               <Check className="h-4 w-4" aria-hidden />
             )}
-            {completing ? "Completando..." : "Marcar como completada"}
+            {completing ? "Completando…" : "Marcar como completada"}
           </Button>
         )}
       </Card>
