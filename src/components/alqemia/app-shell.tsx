@@ -30,6 +30,7 @@ import {
   Zap,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 import { AlqemiaLetters } from "@/components/alqemia/fx/alqemia-lettering"
 import { useAppStore, type AppView } from "@/lib/store"
 import { useMe } from "@/hooks/use-me"
@@ -140,6 +141,7 @@ export function AppShell() {
   const view = useAppStore((s) => s.view)
   const setView = useAppStore((s) => s.setView)
   const adminUnlocked = useAppStore((s) => s.adminUnlocked)
+  const setAdminUnlocked = useAppStore((s) => s.setAdminUnlocked)
   const setAdminGateOpen = useAppStore((s) => s.setAdminGateOpen)
   const [menuOpen, setMenuOpen] = useState(false)
   // Perfil público abierto (null → perfil propio en la vista Perfil)
@@ -177,15 +179,33 @@ export function AppShell() {
   })
   const isLive = liveStatus?.isLive === true
 
-  const openTuerca = () => {
-    // La puerta del panel siempre pide la clave de acceso (4le2andr0),
-    // con ojito para verla. Desbloqueo en memoria por sesión.
+  const openTuerca = async () => {
     if (adminUnlocked) {
       setPublicUserId(null)
       setView("admin")
-    } else {
-      setAdminGateOpen(true)
+      return
     }
+    // El titular con sesión activa entra SIN clave: su propia cuenta
+    // ya es la credencial. Se siembra la clave de medios en localStorage
+    // (ticket automático) para que las subidas funcionen al instante.
+    if (user?.role === "ADMIN") {
+      try {
+        const res = await fetch("/api/admin/media-ticket")
+        if (res.ok) {
+          const ticket = (await res.json()) as { key?: string }
+          if (ticket.key) localStorage.setItem("alqemia-admin-key", ticket.key)
+        }
+      } catch {
+        // Sin ticket igual funciona: la sesión ADMIN autoriza las peticiones
+      }
+      setAdminUnlocked(true)
+      setPublicUserId(null)
+      setView("admin")
+      toast.success("Panel desbloqueado con tu sesión de titular")
+      return
+    }
+    // Resto de visitantes: la puerta sigue pidiendo la clave secreta
+    setAdminGateOpen(true)
   }
 
   // Navegar siempre resetea el perfil público: los accesos directos

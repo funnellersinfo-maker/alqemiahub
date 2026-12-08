@@ -2,13 +2,19 @@
 
 // ============================================================
 // ADMIN — Ajustes del hub (solo titular)
+//  · Mi clave de entrada: cambia la contraseña de la cuenta
+//    (la de la puerta principal) con ojito para verla.
 //  · Vídeo del Muro: URL de YouTube/MP4 que ve todo el gremio
 //    entre el título del Muro y la caja de publicar.
 //  · La Gran Purga: zona de peligro para vaciar miembros y muro.
 // ============================================================
 
+import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   PlayCircle,
@@ -31,6 +37,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/alqemia/empty-state"
 import { adminFetch, isLockedError } from "@/components/alqemia/admin/admin-fetch"
@@ -84,6 +92,153 @@ function QueryErrorView({ error, onRetry }: { error: Error; onRetry: () => void 
           </Button>
         }
       />
+    </Card>
+  )
+}
+
+// ============================================================
+// Sección 0 — Mi clave de entrada (cambio de contraseña propia)
+// ============================================================
+
+/** Campo de clave con ojito para verla/ocultarla. */
+function SecretField({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+  autoComplete,
+}: {
+  id: string
+  label: string
+  placeholder?: string
+  value: string
+  onChange: (v: string) => void
+  autoComplete?: string
+}) {
+  const [show, setShow] = useState(false)
+  return (
+    <div>
+      <Label htmlFor={id} className="text-xs text-zinc-400">
+        {label}
+      </Label>
+      <div className="relative mt-1.5">
+        <Input
+          id={id}
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-10 pr-10"
+        />
+        <button
+          type="button"
+          onClick={() => setShow((s) => !s)}
+          aria-label={show ? "Ocultar clave" : "Mostrar clave"}
+          aria-pressed={show}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 transition hover:text-gold"
+        >
+          {show ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AccountSecuritySection() {
+  const [current, setCurrent] = useState("")
+  const [next, setNext] = useState("")
+  const [confirm, setConfirm] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (saving) return
+    if (next.length < 6) {
+      toast.error("La nueva clave debe tener al menos 6 caracteres")
+      return
+    }
+    if (next !== confirm) {
+      toast.error("La nueva clave y su confirmación no coinciden")
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: current, newPassword: next }),
+      })
+      const data = (await res.json().catch(() => null)) as { error?: string } | null
+      if (!res.ok) {
+        toast.error(data?.error ?? "No se pudo cambiar la clave")
+        return
+      }
+      toast.success("Clave actualizada. Úsala la próxima vez que entras a ALQEMIA.")
+      setCurrent("")
+      setNext("")
+      setConfirm("")
+    } catch {
+      toast.error("No se pudo cambiar la clave. Intenta de nuevo.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const complete = current.length > 0 && next.length > 0 && confirm.length > 0
+
+  return (
+    <Card className="gap-0 rounded-2xl p-4 sm:p-5">
+      <div className="flex items-center gap-2">
+        <KeyRound className="h-5 w-5 text-gold" aria-hidden />
+        <h3 className="font-display text-base font-semibold text-zinc-100">Mi clave de entrada</h3>
+      </div>
+      <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+        Cambia la contraseña con la que cruzas la puerta de ALQEMIA (la principal, no la del
+        panel — tu sesión de titular abre el panel sin clave). Necesitas tu clave actual para
+        confirmar que eres tú.
+      </p>
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <SecretField
+          id="security-current"
+          label="Clave actual"
+          placeholder="Tu clave de hoy"
+          autoComplete="current-password"
+          value={current}
+          onChange={setCurrent}
+        />
+        <SecretField
+          id="security-next"
+          label="Nueva clave"
+          placeholder="Mínimo 6 caracteres"
+          autoComplete="new-password"
+          value={next}
+          onChange={setNext}
+        />
+        <SecretField
+          id="security-confirm"
+          label="Confirmar nueva clave"
+          placeholder="Repite la nueva clave"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={setConfirm}
+        />
+        <Button
+          type="submit"
+          className="btn-gold h-10 w-full font-semibold sm:h-11"
+          disabled={saving || !complete}
+        >
+          {saving ? (
+            <>
+              <Loader2 className="animate-spin" aria-hidden />
+              Guardando…
+            </>
+          ) : (
+            "Cambiar mi clave"
+          )}
+        </Button>
+      </form>
     </Card>
   )
 }
@@ -317,36 +472,40 @@ export function AdminSettings() {
     queryFn: () => adminFetch<{ settings: AdminSetting[] }>("/api/admin/settings"),
   })
 
-  if (query.isLoading) {
-    return (
-      <div className="space-y-4">
-        <Card className="gap-0 rounded-2xl p-4 sm:p-5">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="mt-3 h-4 w-full max-w-md" />
-          <Skeleton className="mt-4 h-9 w-full" />
-          <Skeleton className="mt-4 aspect-video max-h-44 w-full rounded-xl" />
-        </Card>
-        <Card className="gap-0 rounded-2xl border-red-500/40 p-4 sm:p-5">
-          <Skeleton className="h-6 w-44" />
-          <Skeleton className="mt-3 h-4 w-full max-w-lg" />
-          <Skeleton className="mt-4 h-9 w-48" />
-        </Card>
-      </div>
-    )
-  }
-
-  if (query.error) {
-    if (isLockedError(query.error)) return <LockedNotice />
-    return <QueryErrorView error={query.error} onRetry={() => void query.refetch()} />
-  }
-
-  const muroVideo = query.data?.settings.find((s) => s.key === "muro_video")?.value ?? ""
-  const muroPoster = query.data?.settings.find((s) => s.key === "muro_video_poster")?.value ?? ""
-
+  // Mi clave de entrada vive SIEMPRE al frente: cambia la contraseña
+  // de la cuenta aunque el resto de ajustes estén cargando o fallen.
   return (
     <div className="space-y-4">
-      <MuroVideoSection value={muroVideo} poster={muroPoster} />
-      <PurgeSection />
+      <AccountSecuritySection />
+      {query.isLoading ? (
+        <div className="space-y-4">
+          <Card className="gap-0 rounded-2xl p-4 sm:p-5">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="mt-3 h-4 w-full max-w-md" />
+            <Skeleton className="mt-4 h-9 w-full" />
+            <Skeleton className="mt-4 aspect-video max-h-44 w-full rounded-xl" />
+          </Card>
+          <Card className="gap-0 rounded-2xl border-red-500/40 p-4 sm:p-5">
+            <Skeleton className="h-6 w-44" />
+            <Skeleton className="mt-3 h-4 w-full max-w-lg" />
+            <Skeleton className="mt-4 h-9 w-48" />
+          </Card>
+        </div>
+      ) : query.error ? (
+        isLockedError(query.error) ? (
+          <LockedNotice />
+        ) : (
+          <QueryErrorView error={query.error} onRetry={() => void query.refetch()} />
+        )
+      ) : (
+        <>
+          <MuroVideoSection
+            value={query.data?.settings.find((s) => s.key === "muro_video")?.value ?? ""}
+            poster={query.data?.settings.find((s) => s.key === "muro_video_poster")?.value ?? ""}
+          />
+          <PurgeSection />
+        </>
+      )}
     </div>
   )
 }
