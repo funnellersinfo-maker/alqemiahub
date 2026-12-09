@@ -226,13 +226,14 @@ async function warmEdgeCache(env: Env, key: string): Promise<void> {
 
 // ---------- Reproducción ----------
 
-/** Trozo servido cuando el reproductor pide un rango ABIERTO ("bytes=0-"):
- *  ~3 MB por respuesta. Antes el archivo ENTERO viajaba en una única
- *  respuesta gigante y lenta (DO) → el vídeo se congelaba y se veía
- *  pixelado mientras bufereaba. Ahora cada trozo llega rápido y el
- *  reproductor sigue pidiendo rangos a medida que avanza → arranque
- *  inmediato y reproducción fluida (seeks exactos intactos). */
-const OPEN_STREAM_CHUNK = 3 * 1024 * 1024
+/** Trozo servido cuando el reproductor pide un rango ABIERTO ("bytes=0-").
+ *  Antes el archivo ENTERO viajaba en una única respuesta gigante y
+ *  lenta (DO) → el vídeo se congelaba. Con 12 MB por respuesta el
+ *  reproductor tiene ~75-150 s de vídeo por petición: menos viajes
+ *  red (portal → media → DO) y margen de sobra para redes móviles
+ *  lentas; el arranque sigue siendo inmediato (el moov del MP4
+ *  faststart está en los primeros KB) y los seeks exactos intactos. */
+const OPEN_STREAM_CHUNK = 12 * 1024 * 1024
 
 async function serveMedia(
   env: Env,

@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
               senderId: c.messages[0].senderId,
               kind: c.messages[0].kind === "sticker" ? ("sticker" as const) : ("text" as const),
               body: c.messages[0].body,
+              via: c.messages[0].via === "support" ? ("support" as const) : ("member" as const),
               createdAt: c.messages[0].createdAt.toISOString(),
               deletedAt: c.messages[0].deletedAt ? c.messages[0].deletedAt.toISOString() : null,
             }

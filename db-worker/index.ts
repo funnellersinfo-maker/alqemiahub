@@ -637,6 +637,17 @@ export class HubDB extends DurableObject {
     execScript(this.sql, MIGRATION_V10_ALIADOS_SQL)
     // v11: MESSENGER (tablas de la mensajería interna del gremio)
     execScript(this.sql, MIGRATION_V11_MESSENGER_SQL)
+    // v12: MESSENGER — persona del emisor ("member" | "support"). En el
+    // hilo de soporte del propio titular (mismo userId a ambos lados)
+    // distingue quién escribió como MIEMBRO y quién como SOPORTE para
+    // alinear las burbujas: lo que uno envía se ve a la derecha y lo
+    // que recibimos a la izquierda, en CUALQUIER vista. Idempotente:
+    // si la columna ya existe, el ALTER falla y no se toca nada.
+    try {
+      this.sql.exec('ALTER TABLE "DmMessage" ADD COLUMN "via" TEXT NOT NULL DEFAULT \'member\'')
+    } catch {
+      // la columna ya existe
+    }
   }
 
   // ============================================================

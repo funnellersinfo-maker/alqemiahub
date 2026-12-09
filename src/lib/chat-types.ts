@@ -17,6 +17,11 @@ export type ChatMessage = {
   senderId: string
   kind: "text" | "sticker"
   body: string
+  /** Persona que escribió: "support" = lo envió el titular desde su panel
+   *  (burbuja de soporte) · "member"/undefined = lo envió un miembro.
+   *  Permite alinear bien los hilos de soporte del propio titular: lo
+   *  que YO envío se ve a la derecha; lo que me llega, a la izquierda. */
+  via?: "member" | "support"
   createdAt: string
   deletedAt: string | null
   /** Solo cliente: enviado desde aquí aún en vuelo */

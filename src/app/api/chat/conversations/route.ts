@@ -70,6 +70,7 @@ export async function GET() {
               senderId: row.conversation.messages[0].senderId,
               kind: row.conversation.messages[0].kind === "sticker" ? ("sticker" as const) : ("text" as const),
               body: row.conversation.messages[0].body,
+              via: row.conversation.messages[0].via === "support" ? ("support" as const) : ("member" as const),
               createdAt: row.conversation.messages[0].createdAt.toISOString(),
               deletedAt: row.conversation.messages[0].deletedAt
                 ? row.conversation.messages[0].deletedAt.toISOString()

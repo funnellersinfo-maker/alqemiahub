@@ -23,6 +23,7 @@ export type ChatMessageDTO = {
   senderId: string
   kind: "text" | "sticker"
   body: string
+  via?: "member" | "support"
   createdAt: string
   deletedAt: string | null
 }
@@ -71,6 +72,7 @@ type DbMessage = {
   senderId: string
   kind: string
   body: string
+  via?: string | null
   createdAt: Date
   deletedAt: Date | null
 }
@@ -82,6 +84,7 @@ export function toMessageDTO(m: DbMessage): ChatMessageDTO {
     senderId: m.senderId,
     kind: m.kind === "sticker" ? "sticker" : "text",
     body: m.body,
+    via: m.via === "support" ? "support" : "member",
     createdAt: m.createdAt.toISOString(),
     deletedAt: m.deletedAt ? m.deletedAt.toISOString() : null,
   }

@@ -51,6 +51,7 @@ export function SupportInbox() {
           key={activeConversation.id}
           conversation={activeConversation}
           onBack={() => setActive(null)}
+          viewer="support"
           headerExtra={
             <span className="mr-1 hidden shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold-bright sm:block">
               {mode === "support" ? "Soporte" : "Moderación"}
@@ -156,7 +157,13 @@ export function SupportInbox() {
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <p className="min-w-0 truncate text-xs text-zinc-500">
-                          {c.lastMessage?.senderId === myId ? "Tú: " : ""}
+                          {/* En soporte: "Tú" solo lo escrito como SOPORTE;
+                              en moderación: lo enviado por el titular. */}
+                          {(mode === "support"
+                            ? c.lastMessage?.via === "support"
+                            : c.lastMessage?.senderId === myId)
+                            ? "Tú: "
+                            : ""}
                           {preview}
                         </p>
                         {c.unread > 0 && (

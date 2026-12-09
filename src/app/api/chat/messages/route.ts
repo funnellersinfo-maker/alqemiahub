@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
       conversationId?: unknown
       kind?: unknown
       body?: unknown
+      via?: unknown
     }
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : ""
     const kind = body.kind === "sticker" ? "sticker" : "text"
@@ -70,6 +71,21 @@ export async function POST(req: NextRequest) {
       throw new ApiError(400, "Sticker desconocido")
     }
 
+    // Persona del emisor: "support" solo puede marcarla un ADMIN en un
+    // hilo de soporte (responder desde la bandeja del titular). En
+    // cualquier otro caso se guarda como "member" — así la burbuja se
+    // alinea siempre igual: lo que envías a la derecha, lo que te
+    // llega a la izquierda, en cualquier vista del chat.
+    let via: "member" | "support" = "member"
+    if (body.via === "support") {
+      if (me.role !== "ADMIN") throw new ApiError(403, "No puedes escribir como soporte")
+      const conv = await db.dmConversation.findUnique({
+        where: { id: conversationId },
+        select: { isSupport: true },
+      })
+      if (conv?.isSupport) via = "support"
+    }
+
     // Solo los participantes pueden escribir en el hilo
     const participant = await db.dmParticipant.findUnique({
       where: { conversationId_userId: { conversationId, userId: me.id } },
@@ -77,7 +93,7 @@ export async function POST(req: NextRequest) {
     if (!participant) throw new ApiError(403, "No puedes escribir en este chat")
 
     const message = await db.dmMessage.create({
-      data: { conversationId, senderId: me.id, kind, body: text },
+      data: { conversationId, senderId: me.id, kind, body: text, via },
     })
 
     // Enviar ya implica leer: mi contador de no leídos queda a cero

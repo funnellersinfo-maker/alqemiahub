@@ -88,6 +88,7 @@ model DmMessage {
   senderId       String
   kind           String    @default("text") // "text" (con tokens [a:xxx]) | "sticker"
   body           String // texto plano o id del sticker (catálogo estático)
+  via            String    @default("member") // "member" | "support" — persona que escribió
   createdAt      DateTime  @default(now())
   deletedAt      DateTime? // borrado suave → "Mensaje eliminado"
   conversation   DmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

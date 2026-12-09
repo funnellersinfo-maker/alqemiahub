@@ -62,11 +62,16 @@ async function fetchMessages(conversationId: string, beforeId?: string): Promise
   return res.json()
 }
 
-async function sendMessage(conversationId: string, kind: "text" | "sticker", body: string): Promise<ChatMessage> {
+async function sendMessage(
+  conversationId: string,
+  kind: "text" | "sticker",
+  body: string,
+  via?: "support"
+): Promise<ChatMessage> {
   const res = await fetch("/api/chat/messages", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ conversationId, kind, body }),
+    body: JSON.stringify({ conversationId, kind, body, ...(via ? { via } : {}) }),
   })
   if (!res.ok) throw new Error("No se pudo enviar")
   const data = (await res.json()) as { message: ChatMessage }
@@ -77,10 +82,17 @@ export function ChatRoom({
   conversation,
   onBack,
   headerExtra,
+  viewer = "member",
 }: {
   conversation: ChatConversation
   onBack: () => void
   headerExtra?: React.ReactNode
+  /** Quién mira la sala: "member" (Messenger del miembro) o "support"
+  *  (bandeja del titular). Define qué burbujas se ven a la derecha
+  *  (las que YO envío desde esta vista) y cuáles a la izquierda
+  *  (las que me llegan) — el emisor siempre a la derecha, el receptor
+  *  siempre a la izquierda, en cualquier chat y cualquier vista. */
+  viewer?: "member" | "support"
 }) {
   const meQuery = useMe()
   const myId = meQuery.data?.user?.id
@@ -121,6 +133,27 @@ export function ChatRoom({
   const canSend = conversation.participants.some((p) => p.userId === myId)
   const peerTyping = peerEntry ? isTyping(typingMap, conversation.id, peerEntry.userId) : false
   const peerOnline = peerEntry ? online.has(peerEntry.userId) : false
+
+  // ---- Dirección de los mensajes (QUIÉN ve qué a cada lado) ----
+  // Regla universal de chat: lo que YO envío se ve a la derecha (mi
+  // color) y lo que ME ENVÍAN se ve a la izquierda (otro color).
+  // · Vista del MIEMBRO: mías = las que envié como miembro. En el hilo
+  //   de soporte del propio titular (un solo participante), las
+  //   respuestas escritas desde el PANEL (via "support") me LLEGAN →
+  //   van a la izquierda, como debe ser.
+  // · Vista del SOPORTE (bandeja del titular): mías = las que escribí
+  //   como soporte → derecha; las del miembro → izquierda.
+  const selfSupport = conversation.isSupport && conversation.participants.length === 1
+  const isMine = useCallback(
+    (m: ChatMessage) =>
+      viewer === "support"
+        ? m.via === "support"
+        : m.senderId === myId && !(selfSupport && m.via === "support"),
+    [viewer, myId, selfSupport]
+  )
+  // En la bandeja de soporte solo escribe como SOPORTE; el resto de
+  // vistas escribe como miembro.
+  const sendAsSupport = viewer === "support" && conversation.isSupport
 
   // ---- Historial (con sondeo de respaldo si no hay socket) ----
   const messagesQuery = useQuery({
@@ -213,13 +246,14 @@ export function ChatRoom({
       senderId: myId,
       kind,
       body,
+      via: sendAsSupport ? "support" : "member",
       createdAt: new Date().toISOString(),
       deletedAt: null,
       pending: true,
     }
     setPending((p) => [...p, optimistic])
     try {
-      const saved = await sendMessage(conversation.id, kind, body)
+      const saved = await sendMessage(conversation.id, kind, body, sendAsSupport ? "support" : undefined)
       setPending((p) => p.map((m) => (m.id === tempId ? saved : m)))
       void queryClient.invalidateQueries({ queryKey: ["chat", "conversations"] })
     } catch {
@@ -242,7 +276,12 @@ export function ChatRoom({
     setPending((p) => p.map((m) => (m.id === tempId ? { ...m, failed: false, pending: true } : m)))
     void (async () => {
       try {
-        const saved = await sendMessage(conversation.id, msg.kind, msg.body)
+        const saved = await sendMessage(
+          conversation.id,
+          msg.kind,
+          msg.body,
+          sendAsSupport ? "support" : undefined
+        )
         setPending((p) => p.map((m) => (m.id === tempId ? saved : m)))
       } catch {
         setPending((p) => p.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)))
@@ -295,7 +334,7 @@ export function ChatRoom({
   const myBubble = CHAT_MY_BUBBLES[prefs.myColor] ?? CHAT_MY_BUBBLES.gold
   const accentBorder = CHAT_ACCENTS[accent] ?? CHAT_ACCENTS.gold
 
-  const lastMine = [...messages].reverse().find((m) => m.senderId === myId && !m.pending)
+  const lastMine = [...messages].reverse().find((m) => isMine(m) && !m.pending)
   const lastMineSeen =
     lastMine != null &&
     Object.values(peersReadAt).some((at) => new Date(at).getTime() >= new Date(lastMine.createdAt).getTime())
@@ -434,7 +473,7 @@ export function ChatRoom({
               </span>
             </div>
             {group.items.map((m) => {
-              const mine = m.senderId === myId
+              const mine = isMine(m)
               if (m.kind === "sticker" && !m.deletedAt) {
                 const sticker = STICKER_MAP[m.body]
                 return (
