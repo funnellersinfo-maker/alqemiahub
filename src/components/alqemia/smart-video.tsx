@@ -2,17 +2,28 @@
 
 // ============================================================
 // SMART VIDEO — Reproductor HD "a prueba de cualquier tamaño"
-// · Nunca escala el vídeo por encima de su resolución nativa:
-//   un vídeo de 640 px de ancho se muestra a lo sumo a 640 px
-//   (sin estirar) → nunca se ve pixelado por ampliación.
-// · Los vídeos verticales quedan acotados al ~72 % de la altura
-//   de la ventana, centrados con fondo negro.
-// · playsInline (iOS), precarga de metadatos y poster (portada).
-// · Si el vídeo falla al cargar (enlace caducado, red), muestra
-//   la portada con aviso en vez de un reproductor muerto.
-// · offline=true → BÓVEDA SIN INTERNET: botón "Descargar" que
-//   guarda el vídeo completo en el dispositivo; a partir de ahí
-//   se reproduce LOCAL (instantáneo, sin señal, en avión).
+// ------------------------------------------------------------
+// REGLA Nº1 (leída por encima de todo): el <video> NUNCA se
+// remonta mientras se reproduce. Ninguna lógica interna (descargas,
+// reintentos, cambios de fuente) puede destruir el elemento que el
+// usuario está viendo: eso era lo que provocaba el bug clásico
+// "el vídeo se para al segundo y no vuelve a reproducirse" (la
+// descarga de fondo terminaba, cambiaba el key y React destruía el
+// reproductor activo, dejando uno nuevo en pausa).
+//   · Fuente SIEMPRE directa (streaming con Range/206 del backend,
+//     archivos propios pequeños y verificados). Sin swaps, sin
+//     blobs a mitad de reproducción.
+//   · Nunca escala el vídeo por encima de su resolución nativa
+//     (un vídeo de 640 px se muestra a lo sumo a 640 px).
+//   · Los verticales quedan acotados al ~72 % de la altura de la
+//     ventana, centrados con fondo negro.
+//   · playsInline (iOS) + poster (portada).
+//   · offline=true → BÓVEDA SIN INTERNET: botón "Descargar" que
+//     guarda el vídeo completo en el dispositivo (Cache Storage);
+//     el resto del reproductor no se toca.
+//   · Si de verdad hay un error de red → tarjeta de error con
+//     botón "Reintentar" EXPLÍCITO (remonte solo a petición del
+//     usuario, jamás automático ni en plena reproducción).
 // ============================================================
 
 import { useRef, useState, type SyntheticEvent } from "react"
@@ -116,35 +127,18 @@ export function SmartVideo({
   offline?: boolean
 }) {
   // null = aún sin metadatos → ancho completo mientras carga la portada
-  const [maxWidth, setMaxWidth] = useState<number | null>(null)
+  const [maxWidth, setMaxWidth] = useState<number | null>( null )
   const [failed, setFailed] = useState(false)
-  // Reintentos automáticos: en móvil (5G/VPN) la conexión puede
-  // caerse a mitad de carga → el <video> se remonta (key nueva)
-  // hasta 2 veces antes de mostrar el error al usuario, y retoma
-  // la reproducción donde iba (no vuelve a empezar).
+  // Solo para el botón manual "Reintentar": remonte EXplícito del
+  // usuario, nunca automático ni durante la reproducción.
   const [attempt, setAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const resumeAt = useRef(0)
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const vault = useOfflineMedia(offline ? src : null)
-  // Medios servidos por nuestra API de streaming local: archivos
-  // pequeños con faststart → precarga total ("auto") para que el
-  // play sea INSTANTÁNEO. Externos: solo metadatos (no quemar datos).
-  const preload = src.startsWith("/api/media/") ? "auto" : "metadata"
 
   function onMetadata(e: SyntheticEvent<HTMLVideoElement>) {
     const v = e.currentTarget
     const vw = v.videoWidth
     const vh = v.videoHeight
-    // Retomar donde iba si venimos de un reintento automático
-    if (resumeAt.current > 0 && Number.isFinite(resumeAt.current)) {
-      try {
-        v.currentTime = resumeAt.current
-      } catch {
-        /* codec sin seek previo a datos suficientes */
-      }
-      resumeAt.current = 0
-    }
     if (!vw || !vh) return
     // 1) Nunca por encima de la resolución nativa (evita el pixelado).
     // 2) En verticales, acotar la altura al 72 % de la ventana.
@@ -154,22 +148,17 @@ export function SmartVideo({
   }
 
   function onError() {
+    // Salvaguarda: si el elemento ya está fuera del DOM (desmontaje
+    // de React durante la navegación), ignorar el evento por completo
+    // — no es un error real de reproducción.
     const v = videoRef.current
-    if (v && v.currentTime > 0) resumeAt.current = v.currentTime
-    if (attempt < 2 && !retryTimer.current) {
-      // Reintento automático con espera creciente (red móvil inestable)
-      retryTimer.current = setTimeout(() => {
-        retryTimer.current = null
-        setAttempt((a) => a + 1)
-      }, 700 * (attempt + 1))
-      return
-    }
+    if (v && !v.isConnected) return
     setFailed(true)
   }
 
   function retry() {
-    // Al pasar a failed=false el <video> se remonta desde cero →
-    // el navegador hace una carga limpia (nueva petición Range).
+    // Solo a petición del usuario: remonte limpio del <video>
+    // (nueva petición Range al backend).
     setAttempt((a) => a + 1)
     setFailed(false)
   }
@@ -210,15 +199,20 @@ export function SmartVideo({
 
   return (
     <div className={cn("w-full", className)}>
-      <div className="flex w-full justify-center bg-black">
+      <div className="relative flex w-full justify-center bg-black">
         <video
-          // key por intento: garantiza un <video> limpio al reintentar
-          // o navegar (evita el reproductor "pegado")
+          // key SOLO cambia con el reintento manual del usuario. En
+          // reproducción normal el elemento es estable de principio
+          // a fin: nadie lo destruye a mitad (el bug del "se para al
+          // segundo" venía justo de aquí).
           key={attempt}
           ref={videoRef}
           controls
           playsInline
-          preload={preload}
+          // Archivos propios pequeños (~1 MB): precarga completa para
+          // que el buffer se llene al instante y el vídeo sea inmune
+          // a cortes de red. Externos: solo metadatos.
+          preload={src.startsWith("/api/media/") ? "auto" : "metadata"}
           src={src}
           poster={poster || undefined}
           onLoadedMetadata={onMetadata}
