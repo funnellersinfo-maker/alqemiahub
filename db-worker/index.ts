@@ -402,6 +402,16 @@ CREATE INDEX IF NOT EXISTS "Contract_status_idx" ON "Contract"("status");
 
 /** Tamaño de cada trozo almacenado en SQLite (1 MiB). */
 const MEDIA_CHUNK = 1_048_576
+/**
+ * Trozo servido cuando el reproductor pide un rango ABIERTO
+ * ("bytes=N-"): ~3 MB por respuesta. ANTES el archivo ENTERO viajaba
+ * en una única respuesta gigante → el vídeo se congelaba y en móvil
+ * la conexión moría a mitad ("No se pudo cargar el vídeo"). Ahora el
+ * reproductor recibe trozos rápidos y va pidiendo más con Range a
+ * medida que avanza → arranque inmediato y reproducción fluida.
+ * (Alineado con el media worker: OPEN_STREAM_CHUNK = 3 MB.)
+ */
+const OPEN_STREAM_CHUNK = 3 * 1024 * 1024
 /** Tope por archivo (la subida va por partes de 8 MB → sin límite de petición). */
 const MAX_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024
 /** Máximo por parte individual (alineado con el media worker). */
@@ -433,7 +443,9 @@ function contentTypeFor(key: string): string {
 
 type MediaRange = { start: number; end: number }
 
-/** Parsea una cabecera Range de bytes. null = sin rango, "invalid" = 416. */
+/** Parsea una cabecera Range de bytes. null = sin rango, "invalid" = 416.
+ *  Los rangos ABIERTOS ("bytes=N-") se acotan a OPEN_STREAM_CHUNK para
+ *  una reproducción fluida por trozos (igual que el media worker). */
 function parseRangeHeader(header: string | null, size: number): MediaRange | null | "invalid" {
   if (!header) return null
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
@@ -451,6 +463,8 @@ function parseRangeHeader(header: string | null, size: number): MediaRange | nul
     end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1)
   }
   if (start > end || start >= size) return "invalid"
+  // Rango ABIERTO → trozo acotado (reproducción fluida por trozos)
+  if (m[1] !== "" && m[2] === "") end = Math.min(end, start + OPEN_STREAM_CHUNK - 1)
   return { start, end }
 }
 

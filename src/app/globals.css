@@ -906,6 +906,39 @@ html::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* ============================================================
+   BURBUJA DEL MESSENGER — toque mágico (MUY sutil, ~2 %)
+   · chat-bob: flotado vertical de 1.5 px cada 5 s
+   · chat-star: estrellitas diminutas que titilan alrededor
+     (opacidad máxima 0.55, 8 px) con desfases distintos
+   ============================================================ */
+@keyframes chat-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+.animate-chat-bob {
+  animation: chat-bob 5s ease-in-out infinite;
+}
+@keyframes chat-star {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: scale(0.82) rotate(0deg);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.06) rotate(14deg);
+  }
+}
+.animate-chat-star {
+  animation: chat-star 4.2s ease-in-out infinite;
+}
+
 /* Accesibilidad: menos movimiento cuando el usuario lo pide */
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
@@ -917,7 +950,9 @@ html::-webkit-scrollbar-thumb:hover {
   .gate-card::before,
   .alchemy-aurora::before,
   .alchemy-aurora::after,
-  .animate-float {
+  .animate-float,
+  .animate-chat-bob,
+  .animate-chat-star {
     animation: none !important;
   }
   .animate-portal-in,

@@ -17,6 +17,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sparkle,
   SquarePen,
   X,
   Zap,
@@ -204,7 +205,8 @@ export function Messenger() {
   useEffect(() => {
     const onOpenChat = (e: Event) => {
       const userId = (e as CustomEvent<string>).detail
-      if (typeof userId === "string" && userId && userId !== myId) void openWithUser(userId)
+      // También se permite abrir chat con uno mismo (prueba interna)
+      if (typeof userId === "string" && userId) void openWithUser(userId)
     }
     const onOpenConversation = (e: Event) => {
       const conversationId = (e as CustomEvent<string>).detail
@@ -242,29 +244,53 @@ export function Messenger() {
   return (
     <>
       {/* ============ BOTÓN FLOTANTE (siempre visible) ============ */}
+      {/* Toque mágico: flotado de 1.5 px (≈2 %) y estrellitas
+          diminutas (8 px) que titilan muy suave alrededor. */}
       {!open && (
-        <button
-          type="button"
-          onClick={() => {
-            useChatStore.getState().setOpen(true)
-            useChatStore.getState().setView("list")
-          }}
-          aria-label="Abrir la mensajería del gremio"
-          className={cn(
-            "fixed right-4 z-[70] flex h-13 w-13 items-center justify-center rounded-full",
-            "bottom-[calc(78px+env(safe-area-inset-bottom))] lg:bottom-6",
-            "bg-gradient-to-b from-gold-bright to-gold-deep text-zinc-950 shadow-[0_10px_30px_-6px_rgba(217,164,65,0.55)] ring-1 ring-gold/60",
-            "transition-transform hover:scale-105 active:scale-95"
-          )}
-          style={{ height: 54, width: 54 }}
-        >
-          <MessageCircle className="h-6 w-6" />
-          {unreadTotal > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-zinc-950">
-              {unreadTotal > 99 ? "99+" : unreadTotal}
-            </span>
-          )}
-        </button>
+        <div className="fixed right-4 z-[70] bottom-[calc(78px+env(safe-area-inset-bottom))] lg:bottom-6">
+          <button
+            type="button"
+            onClick={() => {
+              useChatStore.getState().setOpen(true)
+              useChatStore.getState().setView("list")
+            }}
+            aria-label="Abrir la mensajería del gremio"
+            className={cn(
+              "animate-chat-bob relative flex items-center justify-center rounded-full",
+              "bg-gradient-to-b from-gold-bright to-gold-deep text-zinc-950 shadow-[0_10px_30px_-6px_rgba(217,164,65,0.55)] ring-1 ring-gold/60",
+              "transition-transform hover:scale-105 active:scale-95"
+            )}
+            style={{ height: 54, width: 54 }}
+          >
+            <MessageCircle className="h-6 w-6" />
+            {unreadTotal > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-zinc-950">
+                {unreadTotal > 99 ? "99+" : unreadTotal}
+              </span>
+            )}
+          </button>
+          {/* Estrellitas mágicas (decorativas, muy sutiles) */}
+          <Sparkle
+            aria-hidden
+            className="animate-chat-star pointer-events-none absolute -top-1 right-1 h-2 w-2 text-gold-bright"
+            style={{ animationDelay: "0s" }}
+          />
+          <Sparkle
+            aria-hidden
+            className="animate-chat-star pointer-events-none absolute -left-1 top-3 h-1.5 w-1.5 text-gold-bright"
+            style={{ animationDelay: "1.4s" }}
+          />
+          <Sparkle
+            aria-hidden
+            className="animate-chat-star pointer-events-none absolute -bottom-0.5 left-4 h-1.5 w-1.5 text-gold"
+            style={{ animationDelay: "2.6s" }}
+          />
+          <Sparkle
+            aria-hidden
+            className="animate-chat-star pointer-events-none absolute -right-0.5 top-8 h-1 w-1 text-gold"
+            style={{ animationDelay: "3.3s" }}
+          />
+        </div>
       )}
 
       {/* ============ VENTANA DEL MESSENGER ============ */}

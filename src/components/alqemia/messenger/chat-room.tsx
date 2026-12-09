@@ -107,6 +107,10 @@ export function ChatRoom({
 
   // ---- Participantes ----
   const peerEntry = conversation.participants.find((p) => p.userId !== myId)
+  // Auto-chat (chat consigo mismo): un solo participante → el titular
+  // prueba la mensajería o guarda notas personales.
+  const selfEntry = peerEntry ? null : conversation.participants[0] ?? null
+  const isSelfChat = !!selfEntry
   const peer = peerEntry?.user ?? null
   const peerIds = useMemo(
     () => conversation.participants.filter((p) => p.userId !== myId).map((p) => p.userId),
@@ -298,6 +302,8 @@ export function ChatRoom({
         <div className="relative shrink-0">
           {peer ? (
             <UserAvatar user={peer} size="sm" className={cn("ring-1", accent === "gold" ? "ring-gold/50" : "ring-zinc-700")} />
+          ) : isSelfChat && selfEntry ? (
+            <UserAvatar user={selfEntry.user} size="sm" className={cn("ring-1", accent === "gold" ? "ring-gold/50" : "ring-zinc-700")} />
           ) : (
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold/15 text-gold">Λ</span>
           )}
@@ -307,12 +313,20 @@ export function ChatRoom({
         </div>
         <div className="min-w-0 flex-1">
           <p className="min-w-0 truncate text-sm font-semibold text-zinc-100">
-            {peer ? peer.name : "Soporte ALQEMIA"}
+            {peer
+              ? peer.name
+              : isSelfChat && selfEntry
+                ? conversation.isSupport
+                  ? "Soporte ALQEMIA"
+                  : `${selfEntry.user.name} (tú)`
+                : "Soporte ALQEMIA"}
             {peer?.verified ? <Check className="ml-1 inline h-3.5 w-3.5 -translate-y-0.5 fill-sky-400 text-zinc-950" aria-label="Verificado" /> : null}
           </p>
           <p className="text-[11px] leading-tight text-zinc-500">
             {peerTyping ? (
               <span className="text-gold-bright">escribiendo…</span>
+            ) : isSelfChat && !conversation.isSupport ? (
+              "Nota personal · chat contigo"
             ) : peerOnline ? (
               "en línea"
             ) : conversation.isSupport ? (

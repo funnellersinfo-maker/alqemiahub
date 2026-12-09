@@ -15,7 +15,7 @@
 //   se reproduce LOCAL (instantáneo, sin señal, en avión).
 // ============================================================
 
-import { useState, type SyntheticEvent } from "react"
+import { useRef, useState, type SyntheticEvent } from "react"
 import { AlertTriangle, Check, CloudDownload, Loader2, RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -118,12 +118,29 @@ export function SmartVideo({
   // null = aún sin metadatos → ancho completo mientras carga la portada
   const [maxWidth, setMaxWidth] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
+  // Reintentos automáticos: en móvil (5G/VPN) la conexión puede
+  // caerse a mitad de carga → el <video> se remonta (key nueva)
+  // hasta 2 veces antes de mostrar el error al usuario, y retoma
+  // la reproducción donde iba (no vuelve a empezar).
+  const [attempt, setAttempt] = useState(0)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const resumeAt = useRef(0)
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const vault = useOfflineMedia(offline ? src : null)
 
   function onMetadata(e: SyntheticEvent<HTMLVideoElement>) {
     const v = e.currentTarget
     const vw = v.videoWidth
     const vh = v.videoHeight
+    // Retomar donde iba si venimos de un reintento automático
+    if (resumeAt.current > 0 && Number.isFinite(resumeAt.current)) {
+      try {
+        v.currentTime = resumeAt.current
+      } catch {
+        /* codec sin seek previo a datos suficientes */
+      }
+      resumeAt.current = 0
+    }
     if (!vw || !vh) return
     // 1) Nunca por encima de la resolución nativa (evita el pixelado).
     // 2) En verticales, acotar la altura al 72 % de la ventana.
@@ -133,12 +150,23 @@ export function SmartVideo({
   }
 
   function onError() {
+    const v = videoRef.current
+    if (v && v.currentTime > 0) resumeAt.current = v.currentTime
+    if (attempt < 2 && !retryTimer.current) {
+      // Reintento automático con espera creciente (red móvil inestable)
+      retryTimer.current = setTimeout(() => {
+        retryTimer.current = null
+        setAttempt((a) => a + 1)
+      }, 700 * (attempt + 1))
+      return
+    }
     setFailed(true)
   }
 
   function retry() {
     // Al pasar a failed=false el <video> se remonta desde cero →
     // el navegador hace una carga limpia (nueva petición Range).
+    setAttempt((a) => a + 1)
     setFailed(false)
   }
 
@@ -180,6 +208,10 @@ export function SmartVideo({
     <div className={cn("w-full", className)}>
       <div className="flex w-full justify-center bg-black">
         <video
+          // key por intento: garantiza un <video> limpio al reintentar
+          // o navegar (evita el reproductor "pegado")
+          key={attempt}
+          ref={videoRef}
           controls
           playsInline
           preload="metadata"

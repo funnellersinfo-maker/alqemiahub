@@ -2,8 +2,15 @@
 // /api/chat/conversations — Bandeja de la mensajería interna
 //   GET  → mis conversaciones (con último mensaje y no leídos)
 //   POST → abrir/crear una conversación:
-//          { userId }  → DM con otro miembro
+//          { userId }  → DM con otro miembro (o consigo mismo:
+//                         chat interno de prueba / nota personal)
 //          { support } → hilo de Soporte con el titular
+//
+// El titular (ADMIN) también puede abrir su propio hilo de
+// soporte (chat consigo mismo como prueba interna): se crea
+// una conversación con UN solo participante — nunca se duplica
+// el mismo userId (el constraint unique(conversationId,userId)
+// reventaría con dos filas idénticas).
 // ============================================================
 
 import { NextRequest } from "next/server"
@@ -91,23 +98,32 @@ export async function POST(req: NextRequest) {
     const peerId = typeof body.userId === "string" ? body.userId : null
 
     if (!wantSupport && !peerId) throw new ApiError(400, "Indica un miembro o soporte")
-    if (!wantSupport && peerId === me.id) {
-      throw new ApiError(400, "No puedes abrir un chat contigo mismo")
-    }
 
     // ---- Soporte: hilo con el titular (primer ADMIN) ----
     if (wantSupport) {
       const admin = await db.user.findFirst({ where: { role: "ADMIN" } })
       if (!admin) throw new ApiError(404, "No hay soporte disponible ahora")
-      const existing = await findConversation([me.id, admin.id], true)
-      const conversation = existing ?? (await createConversation([me.id, admin.id], true))
+      // Auto-chat de soporte: el titular abre su propio hilo para
+      // probar la mensajería → conversación de UN participante.
+      const selfSupport = admin.id === me.id
+      const userIds = selfSupport ? [me.id] : [me.id, admin.id]
+      const existing = await findConversation(userIds, true)
+      const conversation = existing ?? (await createConversation(userIds, true))
       const dto = await loadConversation(conversation.id)
       if (!dto) throw new ApiError(500, "No se pudo abrir el chat")
-      await emitToUsers([me.id, admin.id], "dm:conversation", { conversation: dto })
+      await emitToUsers([me.id], "dm:conversation", { conversation: dto })
       return Response.json({ conversation: dto })
     }
 
-    // ---- DM con otro miembro ----
+    // ---- DM con otro miembro (o consigo mismo: prueba interna) ----
+    if (peerId === me.id) {
+      const existing = await findConversation([me.id], false)
+      const conversation = existing ?? (await createConversation([me.id], false))
+      const dto = await loadConversation(conversation.id)
+      if (!dto) throw new ApiError(500, "No se pudo abrir el chat")
+      await emitToUsers([me.id], "dm:conversation", { conversation: dto })
+      return Response.json({ conversation: dto })
+    }
     const peer = await db.user.findUnique({ where: { id: peerId as string } })
     if (!peer || peer.status === "BLOCKED") throw new ApiError(404, "Ese miembro no está disponible")
 
@@ -124,8 +140,9 @@ export async function POST(req: NextRequest) {
 
 // ---------- helpers de conversaciones ----------
 
-/** Busca una conversación con exactamente esos miembros (+soporte si aplica). */
-async function findConversation(userIds: string[], isSupport: boolean) {
+/** Busca una conversación con exactamente esos miembros (únicos). */
+async function findConversation(rawIds: string[], isSupport: boolean) {
+  const userIds = [...new Set(rawIds)]
   const convs = await db.dmConversation.findMany({
     where: { isSupport, participants: { every: { userId: { in: userIds } } } },
     include: { participants: true },
