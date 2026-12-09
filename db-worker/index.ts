@@ -397,6 +397,47 @@ CREATE INDEX IF NOT EXISTS "Contract_status_idx" ON "Contract"("status");
 `
 
 // ============================================================
+// v11: MESSENGER INTERNO DEL GREMIO (mensajería tipo Messenger)
+// — DmConversation / DmParticipant / DmMessage. Tablas idempotentes
+//   (IF NOT EXISTS): en bases ya inicializadas crea lo que falte
+//   sin tocar ningún dato existente; el historial de chats vive
+//   aquí para siempre (conversaciones eternas en la nube).
+// ============================================================
+const MIGRATION_V11_MESSENGER_SQL = `
+CREATE TABLE IF NOT EXISTS "DmConversation" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "isSupport" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastMessageAt" DATETIME
+);
+CREATE INDEX IF NOT EXISTS "DmConversation_isSupport_lastMessageAt_idx" ON "DmConversation"("isSupport", "lastMessageAt");
+
+CREATE TABLE IF NOT EXISTS "DmParticipant" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "conversationId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "lastReadAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "DmParticipant_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "DmConversation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "DmParticipant_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "DmParticipant_conversationId_userId_key" ON "DmParticipant"("conversationId", "userId");
+CREATE INDEX IF NOT EXISTS "DmParticipant_userId_idx" ON "DmParticipant"("userId");
+
+CREATE TABLE IF NOT EXISTS "DmMessage" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "conversationId" TEXT NOT NULL,
+    "senderId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL DEFAULT 'text',
+    "body" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "deletedAt" DATETIME,
+    CONSTRAINT "DmMessage_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "DmConversation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "DmMessage_senderId_fkey" FOREIGN KEY ("senderId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "DmMessage_conversationId_createdAt_idx" ON "DmMessage"("conversationId", "createdAt");
+`
+
+// ============================================================
 // Medios — constantes y helpers
 // ============================================================
 
@@ -594,6 +635,8 @@ export class HubDB extends DurableObject {
     execScript(this.sql, MIGRATION_V9_PARTNERS_SQL)
     // v10: PORTAL DE ALIADOS (sub-acceso, suscripciones, banners, contratos).
     execScript(this.sql, MIGRATION_V10_ALIADOS_SQL)
+    // v11: MESSENGER (tablas de la mensajería interna del gremio)
+    execScript(this.sql, MIGRATION_V11_MESSENGER_SQL)
   }
 
   // ============================================================
