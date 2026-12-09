@@ -127,6 +127,10 @@ export function SmartVideo({
   const resumeAt = useRef(0)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const vault = useOfflineMedia(offline ? src : null)
+  // Medios servidos por nuestra API de streaming local: archivos
+  // pequeños con faststart → precarga total ("auto") para que el
+  // play sea INSTANTÁNEO. Externos: solo metadatos (no quemar datos).
+  const preload = src.startsWith("/api/media/") ? "auto" : "metadata"
 
   function onMetadata(e: SyntheticEvent<HTMLVideoElement>) {
     const v = e.currentTarget
@@ -214,7 +218,7 @@ export function SmartVideo({
           ref={videoRef}
           controls
           playsInline
-          preload="metadata"
+          preload={preload}
           src={src}
           poster={poster || undefined}
           onLoadedMetadata={onMetadata}
