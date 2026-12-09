@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react"
 
-import { AlqEmojiPicker, AlqText } from "@/components/alqemia/alq-emoji"
+import { AlqText } from "@/components/alqemia/alq-emoji"
 import { UserAvatar } from "@/components/alqemia/avatar"
 import { Button } from "@/components/ui/button"
 import { emitTyping } from "@/hooks/use-chat"
@@ -38,6 +38,8 @@ import {
 } from "@/lib/chat-types"
 import { STICKERS, STICKER_MAP } from "@/lib/stickers"
 import { cn } from "@/lib/utils"
+
+import { EmojiPicker } from "./emoji-picker"
 
 const TIME_FMT = new Intl.DateTimeFormat("es", { hour: "numeric", minute: "2-digit" })
 const DAY_FMT = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" })
@@ -265,6 +267,26 @@ export function ChatRoom({
       lastTypingSent.current = now
       emitTyping(conversation.id, peerIds)
     }
+  }
+
+  // Inserta el emoji real en la posición del cursor del campo de
+  // escritura: se ve al instante (sin comandos) y al enviarse viaja
+  // tal cual — el chat lo pinta en tiempo real.
+  function insertEmoji(emoji: string) {
+    const el = inputRef.current
+    if (!el) {
+      onInputChanged(text + emoji)
+      return
+    }
+    const start = el.selectionStart ?? text.length
+    const end = el.selectionEnd ?? start
+    const next = text.slice(0, start) + emoji + text.slice(end)
+    onInputChanged(next)
+    requestAnimationFrame(() => {
+      el.focus()
+      const pos = start + emoji.length
+      el.setSelectionRange(pos, pos)
+    })
   }
 
   // ---- Estilos personalizados ----
@@ -515,20 +537,19 @@ export function ChatRoom({
       {/* ============ Escritura ============ */}
       {canSend ? (
         <div className="relative border-t border-zinc-800 bg-zinc-950/95 p-2.5">
-          {/* Panel de emojis alquímicos */}
+          {/* Panel de emojis reales (tipo WhatsApp, con la estética del gremio) */}
           {showEmojis && (
-            <div className="absolute bottom-full left-2 mb-2 w-[min(92%,320px)] rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
-              <AlqEmojiPicker
-                onPick={(token) => {
-                  setText((t) => `${t}[a:${token}] `)
-                  inputRef.current?.focus()
+            <div className="absolute bottom-full left-2 mb-2 w-[min(94%,336px)]">
+              <EmojiPicker
+                onPick={(emoji) => {
+                  insertEmoji(emoji)
                 }}
               />
             </div>
           )}
           {/* Panel de stickers */}
           {showStickers && (
-            <div className="absolute bottom-full right-2 mb-2 w-[min(92%,340px)] rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
+            <div className="thin-scrollbar absolute bottom-full right-2 mb-2 max-h-[min(340px,60dvh)] w-[min(92%,340px)] overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
               <div className="grid grid-cols-4 gap-2">
                 {STICKERS.map((s) => (
                   <button
@@ -586,8 +607,8 @@ export function ChatRoom({
                 "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
                 showEmojis ? "bg-gold/15 text-gold-bright" : "text-zinc-500 hover:bg-zinc-800 hover:text-gold"
               )}
-              aria-label="Emojis alquímicos"
-              title="Emojis alquímicos"
+              aria-label="Emojis"
+              title="Emojis"
             >
               <Smile className="h-5 w-5" />
             </button>

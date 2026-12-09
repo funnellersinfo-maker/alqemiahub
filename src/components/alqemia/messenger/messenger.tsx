@@ -30,6 +30,7 @@ import { Slider } from "@/components/ui/slider"
 import { useChatEngine } from "@/hooks/use-chat"
 import { useMe } from "@/hooks/use-me"
 import { useChatStore } from "@/lib/chat-store"
+import { useAppStore } from "@/lib/store"
 import {
   CHAT_FONTS,
   CHAT_MY_BUBBLES,
@@ -127,6 +128,14 @@ export function Messenger() {
 
   const view = useChatStore((s) => s.view)
   const open = useChatStore((s) => s.open)
+  // El panel interno del titular no lleva Messenger: la burbuja y la
+  // ventana viven solo en la parte externa del Hub.
+  const appView = useAppStore((s) => s.view)
+  const inAdminPanel = appView === "admin"
+
+  useEffect(() => {
+    if (inAdminPanel) useChatStore.getState().closeAll()
+  }, [inAdminPanel])
   const activeId = useChatStore((s) => s.activeId)
   const openingUserId = useChatStore((s) => s.openingUserId)
   const socketStatus = useChatStore((s) => s.socketStatus)
@@ -246,7 +255,7 @@ export function Messenger() {
       {/* ============ BOTÓN FLOTANTE (siempre visible) ============ */}
       {/* Toque mágico: flotado de 1.5 px (≈2 %) y estrellitas
           diminutas (8 px) que titilan muy suave alrededor. */}
-      {!open && (
+      {!open && !inAdminPanel && (
         <div className="fixed right-4 z-[70] bottom-[calc(78px+env(safe-area-inset-bottom))] lg:bottom-6">
           <button
             type="button"
@@ -294,7 +303,7 @@ export function Messenger() {
       )}
 
       {/* ============ VENTANA DEL MESSENGER ============ */}
-      {open && (
+      {open && !inAdminPanel && (
         <div
           role="dialog"
           aria-label="Mensajería del gremio"
