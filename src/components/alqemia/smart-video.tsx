@@ -129,6 +129,8 @@ export function SmartVideo({
   // null = aún sin metadatos → ancho completo mientras carga la portada
   const [maxWidth, setMaxWidth] = useState<number | null>( null )
   const [failed, setFailed] = useState(false)
+  /** Mensaje específico del fallo (códec no soportado, red…) */
+  const [failReason, setFailReason] = useState("")
   // Solo para el botón manual "Reintentar": remonte EXplícito del
   // usuario, nunca automático ni durante la reproducción.
   const [attempt, setAttempt] = useState(0)
@@ -153,6 +155,17 @@ export function SmartVideo({
     // — no es un error real de reproducción.
     const v = videoRef.current
     if (v && !v.isConnected) return
+    // Diagnóstico honesto: distinguir "códec no soportado" (vídeos
+    // HEVC de iPhone en Chrome/Firefox) de un fallo de red genérico,
+    // con la acción concreta para cada caso.
+    const err = v?.error
+    if (err && (err.code === MediaError.MEDIA_ERR_DECODE || err.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)) {
+      setFailReason(
+        "Tu navegador no puede decodificar el formato de este vídeo (típicamente HEVC de iPhone). Ábrelo en Safari o súbelo de nuevo exportado en H.264/MP4."
+      )
+    } else {
+      setFailReason("")
+    }
     setFailed(true)
   }
 
@@ -182,7 +195,7 @@ export function SmartVideo({
         <div className="relative z-10 flex flex-col items-center gap-3 px-4 text-center">
           <AlertTriangle className="h-8 w-8 text-gold" aria-hidden />
           <p className="text-sm font-medium text-zinc-200">
-            No se pudo cargar el vídeo
+            {failReason || "No se pudo cargar el vídeo"}
           </p>
           <button
             type="button"
