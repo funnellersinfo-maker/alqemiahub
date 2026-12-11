@@ -89,7 +89,36 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       await mkdir(dest.slice(0, dest.lastIndexOf("/")), { recursive: true })
       await rename(`${dir}/${uploadId}`, dest)
       await rm(`${dir}/${uploadId}.json`, { force: true })
-      return Response.json({ ok: true, url: `/api/media/${key}`, signed: `/api/media/${key}`, bytes })
+
+      // --------------------------------------------------------
+      // VÍDEO → conversión automática al formato web universal
+      // (H.264 + AAC + faststart, máx. 1920 px). Los iPhone graban
+      // en HEVC (la mayoría de navegadores no lo reproducen) y sin
+      // faststart el vídeo no arranca sin descargarlo entero.
+      // Tras este paso, TODO vídeo subido se reproduce instantáneo
+      // en cualquier navegador. Si ffmpeg falla, se sirve el
+      // original tal cual (el error queda en el log del servidor).
+      // --------------------------------------------------------
+      let finalKey = key
+      if (!IMAGE_RE.test(key)) {
+        try {
+          const { ensureWebPlayable } = await import("@/lib/transcode-media")
+          const { finalPath, transcoded } = await ensureWebPlayable(dest)
+          if (finalPath !== dest) {
+            // Origen .mov/.webm → el convertido es .mp4: la URL
+            // pública cambia de extensión para servir el tipo
+            // correcto (video/mp4).
+            finalKey = key.replace(/\.(webm|mov)$/i, ".mp4")
+          }
+          if (transcoded) {
+            console.log(`[media] vídeo convertido a formato web universal: ${finalKey}`)
+          }
+        } catch (e) {
+          console.error("[media] transcode falló, se sirve el original:", e)
+        }
+      }
+
+      return Response.json({ ok: true, url: `/api/media/${finalKey}`, signed: `/api/media/${finalKey}`, bytes })
     }
 
     if (route === "upload-abort") {
